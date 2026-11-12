@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Up! Summary</title>
+<meta name="description" content="สรุปเกม Order Up! ตั้งแต่วันแรกบน Unity 6 ส.ค. จนถึงวันพร้อมเปิดขาย 12 พ.ย. 2026">
+<style>
+
+/* Layout: one long night-time Thai shop. The game's own shop sign on top, a steel ticket rail for the chapter strip,
+   and every chapter is an order ticket off the game's order pad (blue print, rule lines, tear-off edge, steel clip).
+   Leads are written on the kitchen chalkboard. Tokens copied from order-in-web/index.html :root. */
+/* Fonts (Mond, 2026-11-07): IBM Plex Sans Thai for Thai, Figtree for English. Figtree carries no Thai, so Thai falls to Plex. */
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-300-normal.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --sign: #1d5843; --sign-deep: #123a2c; --yolk: #f5bf2e; --chilli: #c8262b; --chilli-deep: #8e1a1e;
+  --steel-hi: #eef1f3; --steel: #a3acb4; --steel-lo: #59626a; --chalk: #f4f2ea;
+  --pad: #fdfdf8; --print: #2b5c96; --rule: #b8d0ea; --ink: #26211d; --ink-soft: #5d5650;
+  --night: #10151c; --slate: #1e2c26; --wood: #6e4a2c; --amber: #9a5b12;
+  --sign-face: "Figtree", "Plex Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --body-face: "Figtree", "Plex Thai", "Leelawadee UI", "Noto Sans Thai", Tahoma, system-ui, sans-serif;
+  --jamb: 0px;
+  --k: 1;
+  --z: 1;
+}
+/* Big-screen reading (projector / TV at 1920 and up): scale the whole shop evenly, so the 1440 composition simply reads
+   larger from across the room instead of floating in a narrow column. Viewport-unit caps divide by --z to stay on screen. */
+@supports (zoom: 1) {
+  @media (min-width: 1600px) { :root { --z: 1.15; } }
+  @media (min-width: 1800px) { :root { --z: 1.3; } }
+  @media (min-width: 2400px) { :root { --z: 1.65; } }
+  @media (min-width: 3200px) { :root { --z: 2.2; } }
+  body { zoom: var(--z); }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(74px * var(--z)); -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--steel-lo) var(--night); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body {
+  margin: 0; color: var(--chalk); font: 400 calc(18px * var(--k))/1.75 var(--body-face);
+  background-color: var(--night);
+  background-image:
+    radial-gradient(110% 50% at 50% 0, rgba(255,186,96,.16), transparent 70%),
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 100% 1400px, 44px 44px, 44px 44px;
+  background-repeat: no-repeat, repeat, repeat;
+  overflow-x: hidden;
+}
+::selection { background: var(--yolk); color: var(--sign-deep); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--print); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--yolk); outline-offset: 3px; }
+/* yolk vanishes on the cream order pad: inside pads and the lightbox the ring is print blue */
+.card :focus-visible, dialog :focus-visible { outline-color: var(--print); }
+.card .lead :focus-visible { outline-color: var(--yolk); }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--yolk); color: var(--ink); padding: 8px 14px; border-radius: 8px; font-weight: 700; }
+.skip:focus { top: 12px; }
+
+/* the shop's two painted pillars with the shutter's steel guide channels (wide screens only) */
+.jamb { display: none; }
+@media (min-width: 980px) {
+  :root { --jamb: 46px; }
+  .jamb { display: block; position: fixed; top: 0; bottom: 0; width: 46px; z-index: 1; pointer-events: none;
+    background:
+      linear-gradient(90deg, #12382b, var(--sign) 6px, #24684f 16px, var(--sign) 24px) left top / 26px 100% no-repeat,
+      linear-gradient(90deg, #3a4249, #c4cbd1 3px, #8e979f 7px, #1b2126 8px, #1b2126 12px, #8e979f 13px, #c4cbd1 17px, #3a4249 20px) 26px top / 20px 100% no-repeat; }
+  .jamb.l { left: 0; }
+  .jamb.r { right: 0; transform: scaleX(-1); }
+}
+
+/* ---------------------------------------------------------------- the painted shop sign */
+.sign { position: relative; z-index: 2; display: grid; justify-items: center; gap: 2px; text-align: center;
+  padding: 22px 24px 18px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.14)), var(--sign);
+  border-bottom: 4px solid var(--sign-deep); }
+.sign::before { content: ""; position: absolute; inset: 8px; border: 2px solid rgba(245,191,46,.55); border-radius: 3px; pointer-events: none; }
+.sign-name { margin: 0; font: 700 clamp(44px, 7vw, 86px)/1.2 var(--sign-face); font-synthesis: none; color: var(--yolk);
+  text-shadow: 0 3px 0 var(--chilli-deep), 0 5px 8px rgba(0,0,0,.35); }
+.sign-name .bang { color: var(--chalk); text-shadow: 0 3px 0 var(--chilli); }
+.sign-line { margin: 0; font-weight: 700; font-size: clamp(15px, 1.7vw, 19px); color: var(--chalk); text-wrap: balance; }
+.sign-line span { color: var(--yolk); }
+.drum { position: relative; z-index: 2; height: 20px;
+  background: linear-gradient(#4b535a, #b9c1c8 28%, var(--steel-hi) 42%, var(--steel) 68%, #3f474e); box-shadow: 0 8px 14px -6px rgba(0,0,0,.55); }
+
+/* ---------------------------------------------------------------- chapter strip: tickets on the steel rail */
+.strip { position: sticky; top: 0; z-index: 20; display: flex; gap: 10px; align-items: center;
+  padding: 9px max(16px, calc(var(--jamb) + 12px)); background: var(--sign-deep);
+  border-bottom: 3px solid #0b241b; box-shadow: 0 8px 16px -8px rgba(0,0,0,.7); }
+.chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; padding: 7px; margin: -5px -7px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.chips a { flex: none; color: rgba(244,242,234,.78); text-decoration: none; font: 700 14.5px/1 var(--body-face); padding: 9px 12px 8px;
+  border-radius: 99px; background: none; white-space: nowrap; }
+.chips a:hover { color: var(--chalk); background: rgba(255,255,255,.1); }
+.chips a.on { background: var(--yolk); color: var(--ink); }
+.tools { display: flex; gap: 4px; flex: none; }
+.tools button { font: 700 14px/1 var(--body-face); color: rgba(244,242,234,.85); border: 0; border-radius: 99px; min-width: 34px; height: 32px; cursor: pointer;
+  background: rgba(255,255,255,.1); }
+.tools button:hover { background: rgba(255,255,255,.2); color: var(--chalk); }
+.tools button:active { background: rgba(255,255,255,.06); }
+@media (pointer: coarse) { .tools button { height: 40px; } .chips a { padding: 12px 12px 11px; } }
+
+.wrap { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; display: grid; gap: 54px;
+  padding: 34px max(16px, calc(var(--jamb) + 20px)) 70px; }
+.wrap > * { min-width: 0; }
+
+/* ---------------------------------------------------------------- hero */
+.hero { display: grid; gap: 30px; }
+.hero-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 34px; align-items: center; }
+.hero h1 { margin: 0; font: 700 clamp(32px, 4.4vw, 56px)/1.38 var(--sign-face); font-synthesis: none; color: var(--chalk); text-wrap: balance;
+  text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.hero h1 em { font-style: normal; color: var(--yolk); text-shadow: 0 3px 0 var(--chilli-deep); }
+.hero .sub { margin: 14px 0 0; font-size: calc(19.5px * var(--k)); line-height: 1.7; color: #e9e6dc; max-width: 40em; }
+.crew { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.crew li { background: rgba(244,242,234,.08); border: 1.5px solid rgba(245,191,46,.5); border-radius: 8px; padding: 6px 12px; font-size: calc(15px * var(--k)); line-height: 1.45; color: var(--chalk); }
+.crew b { color: var(--yolk); }
+.fine { margin: 14px 0 0; font-size: calc(15px * var(--k)); color: #c9c5b8; line-height: 1.6; }
+
+/* the shop's front window: the screenshot behind a roller shutter that rolls up once */
+.window { position: relative; margin: 0; padding: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, #3a4249, #c4cbd1 4%, #8e979f 8%, #c4cbd1 92%, #8e979f 96%, #3a4249);
+  box-shadow: 0 24px 50px -18px rgba(0,0,0,.85), 0 0 60px -10px rgba(255,186,96,.25); }
+.window .pane { position: relative; overflow: hidden; border-radius: 2px; }
+.window img { width: 100%; }
+.shutter { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.25)),
+    repeating-linear-gradient(#b7bfc6 0 3px, #dfe4e8 3px 9px, #9aa3ab 9px 14px, #5e676f 14px 16px);
+  animation: roll 1.5s cubic-bezier(.65,0,.25,1) .5s forwards; }
+.shutter::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px; border-top: 2px solid #2b3238;
+  background: linear-gradient(#7a838b, #4a525a 60%, #353c43); }
+@keyframes roll { to { transform: translateY(-102%); } }
+@media (prefers-reduced-motion: reduce) { .shutter { display: none; } }
+.window figcaption { margin: 10px 2px 0; font-size: calc(14.5px * var(--k)); line-height: 1.5; color: var(--ink); font-weight: 700; }
+
+/* stat tickets clipped on the steel rail */
+.rail { position: relative; }
+.rail-bar { height: 12px; border-radius: 6px; margin: 0 4px;
+  background: linear-gradient(var(--steel-hi), var(--steel) 55%, var(--steel-lo)); box-shadow: inset 0 1px 0 #fff, 0 5px 8px rgba(0,0,0,.55); }
+.tickets { list-style: none; margin: -4px 0 0; padding: 0 12px; max-width: none; display: grid; gap: 18px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+@media (max-width: 640px) { .tickets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; padding: 0 4px; } .ticket { padding: 20px 10px 12px; } .ticket b { font-size: 24px !important; } }
+.tickets li { position: relative; padding-top: 14px; }
+.tickets li::before, .flow li::before, .card::before { content: ""; position: absolute; top: -2px; left: 50%; width: 22px; height: 22px; margin-left: -11px; z-index: 1;
+  border-radius: 4px 4px 7px 7px; background: linear-gradient(#dfe5ea, #8e9aa6); border: 2px solid #4f5a64; }
+.ticket { position: relative; height: 100%; display: grid; align-content: start; gap: 4px; padding: 22px 14px 14px; background: var(--pad); color: var(--ink);
+  border-radius: 2px 2px 8px 8px; box-shadow: 0 10px 16px -8px rgba(0,0,0,.75); transform-origin: 50% 0; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.ticket::after { content: ""; position: absolute; left: 10px; right: 10px; top: 8px; border-top: 2px dashed var(--rule); }
+.tickets li:nth-child(odd) .ticket { transform: rotate(-.8deg); }
+.tickets li:nth-child(even) .ticket { transform: rotate(.7deg); }
+.ticket b { font: 700 clamp(30px, 3.2vw, 40px)/1.25 var(--sign-face); font-synthesis: none; color: var(--chilli); font-variant-numeric: tabular-nums; }
+.ticket span { font-size: calc(15.5px * var(--k)); line-height: 1.5; color: var(--ink-soft); font-weight: 700; }
+
+/* ---------------------------------------------------------------- the order pad (glossary + chapters) */
+.card { position: relative; margin-top: 12px; background: var(--pad); color: var(--ink); border-radius: 3px 3px 12px 12px;
+  box-shadow: 0 2px 0 #e3e6e2, 0 4px 0 #f6f7f3, 0 26px 44px -16px rgba(0,0,0,.8); }
+.card::before { top: -13px; width: 26px; height: 26px; margin-left: -13px; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end;
+  padding: 26px clamp(18px, 4vw, 48px) 14px; border-top: 12px solid var(--print); border-bottom: 2px solid var(--print); border-radius: 3px 3px 0 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(255,255,255,.7) 9px 13px) top / 100% 3px no-repeat,
+    linear-gradient(transparent 35px, var(--rule) 35px) 0 9px / 100% 36px repeat-y; }
+/* the 9px offset seats the order number on a rule instead of striking through it */
+.num { display: block; font: 700 calc(15px * var(--k))/1.3 var(--body-face); color: var(--print); letter-spacing: .02em; margin-bottom: 4px; }
+.head h2, .pad-title { margin: 0; font: 700 clamp(27px, 3.6vw, 44px)/1.42 var(--sign-face); font-synthesis: none; color: var(--ink); text-wrap: balance; }
+.head h2 em { font-style: normal; color: var(--chilli); }
+.stamp { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; text-align: center; transform: rotate(-11deg);
+  border: 3px double var(--chilli); color: var(--chilli); font: 700 15px/1.15 var(--sign-face); font-synthesis: none; padding: 6px; background: rgba(253,253,248,.8); }
+.body { padding: 26px clamp(18px, 4vw, 48px) 40px; display: grid; gap: 24px; }
+.body > * { min-width: 0; }
+
+/* the chalkboard lead */
+.lead { margin: 0; position: relative; padding: 18px 22px 20px; border-radius: 4px; color: var(--chalk);
+  background: radial-gradient(120% 140% at 20% 0, rgba(255,255,255,.07), transparent 60%), var(--slate);
+  border: 8px solid var(--wood); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4), 0 6px 0 -2px #4d3320;
+  font: 400 calc(21px * var(--k))/1.7 var(--body-face); max-width: none; }
+.lead b { color: var(--yolk); font-weight: 700; }
+
+h3 { margin: 22px 0 0; font: 700 calc(24px * var(--k))/1.4 var(--body-face); color: var(--sign); display: flex; gap: 10px; align-items: baseline; text-wrap: balance; }
+h3::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--yolk); box-shadow: 0 0 0 2px var(--sign); transform: translateY(1px) rotate(45deg); }
+h4 { margin: 0; font: 700 calc(19px * var(--k))/1.45 var(--body-face); color: var(--ink); }
+/* headings sit closer to what they introduce than to what came before */
+.body > h3 + *, .body > h4 + * { margin-top: -8px; }
+.body > h4 { margin-top: 6px; }
+.stack > h3:first-child { margin-top: 0; }
+p { margin: 0; max-width: 74ch; }
+ul, ol { margin: 0; padding-left: 1.3em; max-width: 76ch; display: grid; gap: 6px; }
+li::marker { color: var(--chilli); font-weight: 700; }
+b, strong { font-weight: 700; }
+.g { display: grid; gap: 20px; }
+.g > * { min-width: 0; }
+.g > .tw { align-self: start; }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.stack { display: grid; gap: 12px; align-content: start; }
+
+.box { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border-radius: 10px; background: #f1f4f6; border: 1px solid #d3dae0; }
+.box p, .box ul { font-size: calc(17px * var(--k)); line-height: 1.7; }
+.box.yolk { background: #fff4d1; border-color: #ecd28a; }
+.box.chilli { background: #fce9e7; border-color: #efc2bd; }
+.box.leaf { background: #e5f1ea; border-color: #b7d6c4; }
+.box.print { background: #eaf1fa; border-color: #c4d6ec; }
+.tag { justify-self: start; font: 700 calc(14.5px * var(--k))/1.3 var(--body-face); color: var(--pad); background: var(--ink); border-radius: 99px; padding: 4px 11px; }
+.tag.red { background: var(--chilli); }
+.tag.green { background: var(--sign); }
+.tag.blue { background: var(--print); }
+.untested { display: inline-block; justify-self: start; font: 700 calc(13.5px * var(--k))/1.35 var(--body-face); color: #5a3305; background: #ffe7a6;
+  border: 2px dashed var(--amber); border-radius: 6px; padding: 2px 9px; white-space: nowrap; vertical-align: 2px; }
+
+/* tables: ruled order-pad lines, print-blue head */
+/* a table that scrolls sideways shows a soft shadow on the side that has more */
+.tw { overflow-x: auto; border-radius: 8px; border: 1px solid #d8e2ee; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: var(--steel) transparent;
+  background:
+    linear-gradient(90deg, #fff 40%, rgba(255,255,255,0)) left / 32px 100% no-repeat local,
+    linear-gradient(270deg, #fff 40%, rgba(255,255,255,0)) right / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(38,33,29,.24), transparent) left / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(38,33,29,.24), transparent) right / 14px 100% no-repeat scroll,
+    #fff; }
+table { border-collapse: collapse; width: 100%; font-size: calc(16.5px * var(--k)); line-height: 1.6; background: transparent; }
+table.wide { min-width: 640px; }
+table.wide:not(:has(th:nth-child(3))) { min-width: 0; }
+th { font: 700 calc(15px * var(--k))/1.4 var(--body-face); color: #fff; background: var(--print); text-align: left; padding: 10px 12px; white-space: nowrap; }
+td { padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--rule); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 700; color: var(--ink); white-space: nowrap; }
+table.free td:first-child { white-space: normal; }
+td[rowspan] { border-bottom: 0; }
+td.n, th.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.n { font-weight: 700; color: var(--print); }
+code { font: 600 .86em/1.3 Consolas, "Cascadia Mono", monospace; background: #eef2f7; color: #1e3f69; padding: .08em .35em; border-radius: 4px; white-space: nowrap; }
+
+/* flows: tickets on the rail, one per step */
+.flow { list-style: none; padding: 12px 0 0; max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 12px; align-items: stretch; }
+.flow li { min-width: 0; position: relative; padding: 24px 14px 14px; background: #fff; border-radius: 2px 2px 8px 8px;
+  box-shadow: 0 0 0 1px #e0e3de, 0 8px 14px -8px rgba(38,33,29,.45); font-size: calc(16px * var(--k)); line-height: 1.6; }
+.flow li::after { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; border-top: 2px dashed var(--rule); }
+.flow li.hot { background: #fff8e4; } .flow li.cool { background: #f0f6fd; } .flow li.mint { background: #eef7f1; }
+.flow i { font: 700 14px/1 var(--body-face); font-style: normal; color: #fff; background: var(--chilli); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 99px;
+  display: inline-grid; place-items: center; margin-bottom: 6px; }
+.flow b { display: block; font: 700 calc(17px * var(--k))/1.45 var(--body-face); color: var(--ink); margin-bottom: 2px; }
+/* on a full-width pad, size the rail to the ticket count so no step is left hanging alone on a second row */
+@media (min-width: 1180px) {
+  .flow:has(> li:nth-child(3):last-child), .flow:has(> li:nth-child(6):last-child), .flow:has(> li:nth-child(9):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .flow:has(> li:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* photos */
+figure { margin: 0; display: grid; gap: 8px; align-content: start; }
+.shot { display: block; position: relative; border-radius: 6px; background: #fff; padding: 5px; box-shadow: 0 0 0 1px #dcdfda, 0 10px 18px -10px rgba(0,0,0,.5); cursor: zoom-in; }
+.shot img { width: 100%; border-radius: 3px; }
+.shot::after { content: ""; position: absolute; right: 12px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%;
+  transition: background-color .15s;
+  background: rgba(16,21,28,.72) center / 16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f4f2ea' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='M10 10l4.5 4.5'/%3E%3C/svg%3E"); }
+.shot:hover::after { background-color: var(--print); }
+figcaption { font-size: calc(15px * var(--k)); line-height: 1.6; color: var(--ink-soft); }
+figcaption b { color: var(--ink); }
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 18px; }
+.phones figure { max-width: 250px; justify-self: center; width: 100%; }
+
+/* before/after: Unity vs hand-built toon */
+.compare-wrap { display: grid; gap: 12px; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+.views button { font: 700 calc(15px * var(--k))/1 var(--body-face); min-height: 40px; padding: 0 14px; border-radius: 8px; border: 2px solid var(--print); background: #fff; color: var(--print); cursor: pointer; }
+.views button:hover { background: #eaf1fa; }
+.views button[aria-pressed="true"] { background: var(--print); color: #fff; }
+.compare { --pos: 50%; position: relative; border-radius: 6px; overflow: hidden; background: #222; aspect-ratio: 1280 / 823; box-shadow: 0 0 0 5px #fff, 0 0 0 6px #dcdfda, 0 12px 22px -10px rgba(0,0,0,.6); }
+.compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare .after { clip-path: inset(0 0 0 var(--pos)); }
+.compare .line { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 4px; margin-left: -2px; background: var(--yolk); box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; }
+.compare .line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--yolk); border: 3px solid var(--ink); }
+.compare .lab { position: absolute; bottom: 10px; padding: 4px 10px; border-radius: 6px; font: 700 calc(14px * var(--k))/1.3 var(--body-face); pointer-events: none; }
+.compare .lab.l { left: 10px; background: rgba(16,21,28,.82); color: var(--chalk); }
+.compare .lab.r { right: 10px; background: var(--yolk); color: var(--ink); }
+.range { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; font-weight: 700; font-size: calc(15px * var(--k)); color: var(--ink-soft); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 99px; margin: 0; cursor: pointer;
+  background: linear-gradient(90deg, var(--print) var(--fill, 50%), var(--rule) var(--fill, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--chilli); border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--chilli); border: 3px solid #fff; }
+
+/* commits chart */
+.chart { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--steel) transparent; border-radius: 8px; background: #fff; border: 1px solid #d8e2ee; padding: 10px 6px 4px; }
+.chart svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.chart .bar { fill: var(--sign); }
+.chart .bar.merge { fill: var(--print); }
+.chart .v { font: 700 13px var(--body-face); fill: var(--ink); text-anchor: middle; }
+.chart .v.z { fill: #6b7178; font-weight: 400; }
+.chart .d { font: 400 12.5px var(--body-face); fill: var(--ink-soft); text-anchor: middle; }
+.chart .m { font: 700 13px var(--body-face); fill: var(--print); }
+.chart .note { font: 700 12.5px var(--body-face); fill: var(--print); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: calc(14.5px * var(--k)); color: var(--ink-soft); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+
+/* score split and fps meters */
+.split { display: flex; border-radius: 8px; overflow: hidden; border: 2px solid var(--ink); }
+.split div { min-width: 0; padding: 12px 4px; text-align: center; font: 700 calc(14.5px * var(--k))/1.35 var(--body-face); color: #fff; }
+.split div small { display: block; font-weight: 400; font-size: .9em; }
+.meter { display: grid; gap: 4px; min-width: 150px; }
+.meter span { display: block; height: 12px; border-radius: 99px; width: calc(var(--v) / 72 * 100%); max-width: 100%; }
+.meter .b4 { background: #868f97; }
+.meter .af { background: var(--sign); }
+
+/* glossary */
+.gloss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 4px 28px; margin: 0; }
+.gloss div { padding: 8px 0 9px; border-bottom: 1px solid var(--rule); }
+.gloss dt { font-weight: 700; color: var(--print); font-size: calc(16px * var(--k)); line-height: 1.45; }
+.gloss dd { margin: 0; font-size: calc(15.5px * var(--k)); line-height: 1.6; color: var(--ink); }
+
+.foot { color: #c9c5b8; font-size: calc(15px * var(--k)); text-align: center; margin: 0 auto; max-width: 80ch; line-height: 1.7; }
+
+/* lightbox */
+dialog.lb { padding: 0; border: 0; border-radius: 6px; background: var(--pad); max-width: min(1240px, calc(94vw / var(--z))); max-height: calc(94vh / var(--z)); overflow: auto; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+dialog.lb::backdrop { background: rgba(16,21,28,.86); }
+dialog.lb img { max-height: calc(80vh / var(--z)); width: auto; margin: 0 auto; }
+dialog.lb .lb-foot { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 10px 14px; color: var(--ink); font-size: 15px; line-height: 1.5; }
+dialog.lb button { flex: none; font: 700 15px/1 var(--body-face); min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--chilli); color: #fff; cursor: pointer; }
+
+@media (max-width: 860px) {
+  .hero-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  body { font-size: calc(17px * var(--k)); }
+  .tools .nav { display: none; }
+  .stamp { width: 58px; height: 58px; font-size: 11.5px; }
+  .head { gap: 10px; padding-top: 22px; background-position: top, 0 5px; }
+  .lead { font-size: calc(18px * var(--k)); padding: 14px 16px 16px; border-width: 6px; }
+  h3 { font-size: calc(21px * var(--k)); }
+  .split div { font-size: 12.5px; padding: 10px 2px; }
+  .compare .lab { font-size: 12px; }
+}
+/* A loanword the browser's Thai dictionary does not know (ออเดอร์) split mid-word at a line end, or split the word beside it: kept whole with its neighbours. */
+.nw{white-space:nowrap}
+
+/* summary page additions: same shop, a few new fixtures */
+.chart .bar.u { fill: var(--sign); }
+.chart .bar.w { fill: var(--print); }
+.chart .wk { font: 400 12px var(--body-face); fill: var(--ink-soft); text-anchor: middle; }
+.chart .mo { font: 700 13px var(--body-face); fill: var(--ink); }
+.chart .era { font: 700 12.5px var(--body-face); }
+.swipe { display: none; font-size: 13px; color: var(--ink-soft); margin: 6px 2px 0; }
+@media (max-width: 680px) { .swipe { display: block; } }
+.dates { display: grid; gap: 0; border-top: 2px solid var(--print); }
+.dates div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.dates time { font: 700 calc(15.5px * var(--k))/1.5 var(--body-face); color: var(--print); white-space: nowrap; }
+.dates p { font-size: calc(16.5px * var(--k)); line-height: 1.65; }
+.dates p b { color: var(--ink); }
+.dates .big time { color: var(--chilli); }
+@media (max-width: 560px) { .dates div { grid-template-columns: 1fr; gap: 2px; } }
+.fpsrow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 76px; gap: 14px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.fpsrow:last-child { border-bottom: 0; }
+.fpsrow .lab { font-weight: 700; font-size: calc(15.5px * var(--k)); line-height: 1.4; }
+.fpsrow .lab small { display: block; font-weight: 400; color: var(--ink-soft); font-size: .9em; }
+.fpsrow .trk { position: relative; height: 16px; border-radius: 99px; background: #e8edf2; }
+.fpsrow .trk span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; width: calc(var(--v) / 72 * 100%); background: var(--steel-lo); }
+.fpsrow.good .trk span { background: var(--sign); }
+.fpsrow.bad .trk span { background: var(--chilli); }
+.fpsrow .trk::after { content: ""; position: absolute; right: 0; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--yolk); box-shadow: 0 0 0 1px var(--amber); }
+.fpsrow .val { font: 700 calc(19px * var(--k))/1 var(--sign-face); color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .fpsrow { grid-template-columns: 1fr 60px; } .fpsrow .trk { grid-column: 1 / -1; grid-row: 2; } }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; }
+.arrowcap { display: flex; gap: 10px; align-items: center; justify-content: center; font: 700 calc(15px * var(--k))/1.4 var(--body-face); color: var(--print); }
+.bill { display: grid; gap: 0; padding: 18px 20px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px #e0e3de, 0 10px 18px -10px rgba(38,33,29,.45);
+  background-image: linear-gradient(transparent 31px, var(--rule) 31px); background-size: 100% 32px; background-position: 0 14px; }
+.bill div { display: flex; justify-content: space-between; gap: 14px; font-size: calc(16.5px * var(--k)); line-height: 32px; }
+.bill div b { color: var(--chilli); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bill .tot { border-top: 2px solid var(--ink); margin-top: 6px; font-weight: 700; }
+
+/* timeline card: gantt by real days, then every milestone on one spine */
+.gantt { --wsplit: 70.7%; display: grid; gap: 0; border: 1px solid #d8e2ee; border-radius: 8px; background: #fff; padding: 6px 16px 10px; }
+.gantt .row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; align-items: center; min-height: 44px; border-bottom: 1px dashed var(--rule); }
+.gantt .row:last-child { border-bottom: 0; }
+.gantt .who { font-weight: 700; font-size: calc(15.5px * var(--k)); line-height: 1.3; }
+.gantt .who small { display: block; font-weight: 400; color: var(--ink-soft); font-size: .88em; }
+.gantt .trk { position: relative; height: 26px; border-radius: 4px;
+  background: linear-gradient(90deg, transparent 0 var(--wsplit), rgba(43,92,150,.16) var(--wsplit) 100%); }
+.gantt .trk::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent calc(26.26% - 1px), #d6dce3 0 26.26%, transparent 0 calc(56.57% - 1px), #d6dce3 0 56.57%, transparent 0 calc(87.88% - 1px), #d6dce3 0 87.88%, transparent 0); }
+.gantt .seg { position: absolute; top: 4px; bottom: 4px; left: calc(var(--a) / 99 * 100%); width: max(8px, calc(var(--n) / 99 * 100%)); border-radius: 4px; background: var(--c); }
+.gantt .seg.u { --c: var(--sign); }
+.gantt .seg.w { --c: var(--print); }
+.gantt .seg.h { --c: var(--chilli); }
+.gantt .axis .trk { height: 30px; background: none; }
+.gantt .axis .trk::before { display: none; }
+.gantt .mo { position: absolute; bottom: 4px; left: calc(var(--a) / 99 * 100%); font: 700 calc(13.5px * var(--k))/1 var(--body-face); color: var(--ink); padding-left: 5px; border-left: 2px solid var(--ink); white-space: nowrap; }
+@media (max-width: 560px) {
+  .gantt { padding: 6px 10px 10px; }
+  .gantt .row { grid-template-columns: 1fr; gap: 4px; padding: 8px 0; }
+  .gantt .axis .who { display: none; }
+}
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl > li.month { font: 700 calc(19px * var(--k))/1.2 var(--sign-face); color: var(--ink); padding: 18px 0 8px 106px; }
+.tl > li.month:first-child { padding-top: 4px; }
+.tl > li.month span { font: 400 calc(14px * var(--k))/1 var(--body-face); color: var(--ink-soft); margin-left: 8px; }
+.tl > li.ev { display: grid; grid-template-columns: 96px 22px minmax(0, 1fr); gap: 0 10px; }
+.tl > li.ev time { font: 700 calc(15px * var(--k))/1.55 var(--body-face); color: var(--ink-soft); text-align: right; padding: 7px 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tl > li.ev i { position: relative; }
+.tl > li.ev i::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; background: var(--rule); }
+.tl > li.ev i::after { content: ""; position: absolute; left: 4px; top: 13px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--c, var(--sign)); box-sizing: border-box; }
+.tl > li.ev.w { --c: var(--print); }
+.tl > li.ev p { font-size: calc(16px * var(--k)); line-height: 1.6; padding: 7px 0; margin: 0; }
+.tl > li.ev p b { color: var(--ink); }
+.tl > li.ev.big time { color: var(--chilli); }
+.tl > li.ev.big i::after { background: var(--c, var(--sign)); width: 18px; height: 18px; left: 2px; top: 11px; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--yolk); }
+.tl > li.ev.big p b { color: var(--chilli); }
+@media (max-width: 560px) {
+  .tl > li.month { padding-left: 82px; }
+  .tl > li.ev { grid-template-columns: 70px 22px minmax(0, 1fr); gap: 0 6px; }
+  .tl > li.ev time { font-size: 13.5px; white-space: normal; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#timeline">ข้ามไปบทที่ 1</a>
+<div class="jamb l" aria-hidden="true"></div><div class="jamb r" aria-hidden="true"></div>
+
+<header class="sign">
+  <p class="sign-name">Order Up<span class="bang">!</span></p>
+  <p class="sign-line">สรุปครัวกะเพรา ตั้งแต่<span>วันแรกบน Unity</span> ถึง<span>วันเปิดขาย</span></p>
+</header>
+<div class="drum" aria-hidden="true"></div>
+
+<nav class="strip" aria-label="บทต่าง ๆ">
+  <div class="chips" id="chips"></div>
+  <div class="tools">
+    <button class="nav" id="prev" type="button" aria-label="บทก่อนหน้า">◀</button>
+    <button class="nav" id="next" type="button" aria-label="บทถัดไป">▶</button>
+    <button id="small" type="button" aria-label="ลดขนาดตัวอักษร">A−</button>
+    <button id="big" type="button" aria-label="เพิ่มขนาดตัวอักษร">A+</button>
+  </div>
+</nav>
+
+<main class="wrap" id="main">
+
+<section class="hero" id="top" data-chip="เริ่ม">
+  <div class="hero-top">
+    <div>
+      <h1>99 วัน จากโปรเจกต์เปล่า <em>ถึงครัวที่เปิดขายได้</em></h1>
+      <p class="sub">Order Up! คือเกมครัวไทยแบบ MR บน Quest 3 ให้ 5 คนยืนในห้องจริงแล้วช่วยกันทำกะเพรา ปอเปี๊ยะ และไข่เจียว ทำมาสองรอบ รอบแรกบน Unity 10 สัปดาห์ แล้วย้ายทั้งเกมมาเป็นเว็บที่เปิดจากลิงก์ได้เลยอีก 4 สัปดาห์</p>
+      <ul class="crew">
+        <li><b>Mond</b> ออกแบบเกม ตัดสินใจ และใส่แว่นเล่นทดสอบ</li>
+        <li><b>Almondo (AI)</b> เขียนโค้ด เทสต์ และไล่บั๊ก</li>
+      </ul>
+      <p class="fine">ภาพในหน้านี้จับจากเบราว์เซอร์บน PC ตัวเลขมาจาก git log ของทั้งสอง repo และ flight log ในแว่น</p>
+    </div>
+    <figure class="window">
+      <div class="pane">
+        <div class="shutter" aria-hidden="true"></div>
+        <a class="shot" href="img/today-strip.webp" style="padding:0;border-radius:0"><img src="img/today-strip.webp" width="1000" height="620" alt="ครัวในเกมตอนเย็น หน้าช่องส่งอาหารมีซุ้มป้ายร้านสีเขียวขอบทอง ใต้ซุ้มมีตัวเชฟของผู้เล่นคนอื่นยืนอยู่ มีป้ายลอยบอกตำแหน่งเชฟใหญ่และเชฟเครื่องเคียง ด้านหน้าเป็นหม้อหุงข้าวกับทัพพี"></a>
+      </div>
+      <figcaption>ครัววันที่ 12 พ.ย. เพื่อนร่วมครัวเป็นตัวเชฟ ป้ายบอกตำแหน่งลอยอยู่เหนือวง</figcaption>
+    </figure>
+  </div>
+
+  <div class="rail">
+    <div class="rail-bar" aria-hidden="true"></div>
+    <ul class="tickets">
+      <li><div class="ticket"><b>99</b><span>วัน จาก 6 ส.ค. ถึง 12 พ.ย. 2026</span></div></li>
+      <li><div class="ticket"><b>564</b><span>commit แบ่งเป็น Unity 132 และเว็บ 432</span></div></li>
+      <li><div class="ticket"><b>1,944</b><span>เทสต์ที่ต้องผ่านครบก่อน deploy ทุกครั้ง</span></div></li>
+      <li><div class="ticket"><b>60–63</b><span>fps ตอนเล่นจริงหลายคน จากเดิม 49</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- timeline -->
+<section class="card" id="timeline" data-chip="ไทม์ไลน์">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #01</span><h2>ไทม์ไลน์ <em>99 วัน</em></h2></div><div class="stamp" aria-hidden="true">99 วัน</div></div>
+  <div class="body">
+    <p class="lead">ความยาวของแต่ละแถบคือ <b>จำนวนวันจริง</b> Unity ใช้ 70 วันแรก ส่วนเว็บทำทั้งหมดใน <b>29 วันสุดท้าย</b> พื้นสีฟ้าคือช่วงเว็บ</p>
+    <div class="gantt" role="img" aria-label="แผนภาพ 7 ช่วงตามวันจริง จาก 6 สิงหาคม ถึง 12 พฤศจิกายน รอบ Unity 70 วัน รอบเว็บ 29 วัน">
+      <div class="row axis" aria-hidden="true"><div class="who"></div><div class="trk"><span class="mo" style="--a:0">ส.ค.</span><span class="mo" style="--a:26">ก.ย.</span><span class="mo" style="--a:56">ต.ค.</span><span class="mo" style="--a:87">พ.ย.</span></div></div>
+      <div class="row"><div class="who">ต้นแบบ Unity<small>6–25 ส.ค.</small></div><div class="trk"><span class="seg u" style="--a:0;--n:20"></span></div></div>
+      <div class="row"><div class="who">ครัวเต็มรูปแบบ<small>11 ก.ย.–14 ต.ค.</small></div><div class="trk"><span class="seg u" style="--a:36;--n:34"></span></div></div>
+      <div class="row"><div class="who">ย้ายมาเว็บ<small>15–21 ต.ค.</small></div><div class="trk"><span class="seg w" style="--a:70;--n:7"></span></div></div>
+      <div class="row"><div class="who">สถานที่จริง<small>26–31 ต.ค.</small></div><div class="trk"><span class="seg w" style="--a:81;--n:6"></span></div></div>
+      <div class="row"><div class="who">หน้าตาใหม่<small>2–6 พ.ย.</small></div><div class="trk"><span class="seg h" style="--a:88;--n:5"></span></div></div>
+      <div class="row"><div class="who">เพื่อนร่วมครัว<small>7–11 พ.ย.</small></div><div class="trk"><span class="seg h" style="--a:93;--n:5"></span></div></div>
+      <div class="row"><div class="who">เก็บงาน<small>12 พ.ย.</small></div><div class="trk"><span class="seg h" style="--a:98;--n:1"></span></div></div>
+    </div>
+    <h3>ทุกวันสำคัญ</h3>
+    <div class="legend"><span style="--c:var(--sign)">Unity</span><span style="--c:var(--print)">เว็บ</span><span style="--c:var(--yolk)">หมุดหมายใหญ่</span></div>
+    <ol class="tl">
+      <li class="month">สิงหาคม <span>Unity</span></li>
+      <li class="ev big"><time>6 ส.ค.</time><i aria-hidden="true"></i><p><b>วันแรก</b> โปรเจกต์ Unity 6 เปล่า เป้าแรกคือให้ทุกแว่นเห็นครัวตรงจุดเดียวกัน</p></li>
+      <li class="ev"><time>11 ส.ค.</time><i aria-hidden="true"></i><p><b>LAN ตรง</b> แว่นทุกเครื่องเจอกันในห้อง และเริ่มแกนกติกาครัวพร้อมเทสต์</p></li>
+      <li class="ev"><time>18–19 ส.ค.</time><i aria-hidden="true"></i><p><b>ราวแขวนบิล</b> กับกระดานเลือกตำแหน่ง วงจรหลักของเกมครบ</p></li>
+      <li class="ev"><time>25 ส.ค.</time><i aria-hidden="true"></i><p><b>รอบเกมมีตอนจบ</b> มีกริ่ง ใบกะเพรา ถังดับเพลิงถือสองมือ</p></li>
+      <li class="month">กันยายน <span>Unity</span></li>
+      <li class="ev"><time>11 ก.ย.</time><i aria-hidden="true"></i><p><b>วัดห้องจริงมาสร้างใหม่</b> 34 commit ในวันเดียว ทุกเครื่องตกลงพิกัดเดียวกัน</p></li>
+      <li class="ev"><time>13–16 ก.ย.</time><i aria-hidden="true"></i><p><b>ไข่ดาว</b> กระทะมีฟิสิกส์ คนด้วยตะหลิวได้ เสียงครัวครบชุด</p></li>
+      <li class="ev"><time>29–30 ก.ย.</time><i aria-hidden="true"></i><p><b>ปอเปี๊ยะกับคีม</b> ของหกบนพื้น สองภาษา กระดานจบรอบ</p></li>
+      <li class="month">ตุลาคม <span>Unity แล้วย้ายมาเว็บ</span></li>
+      <li class="ev"><time>7 ต.ค.</time><i aria-hidden="true"></i><p><b>กล้องหัวผู้เล่น</b> ส่งภาพไปจอผู้ชม</p></li>
+      <li class="ev"><time>14 ต.ค.</time><i aria-hidden="true"></i><p><b>ข้าวไข่เจียว</b> ของสุดท้ายบน Unity</p></li>
+      <li class="ev big w"><time>15 ต.ค.</time><i aria-hidden="true"></i><p><b>เริ่มรอบเว็บ</b> ครัวแรกขึ้นในเบราว์เซอร์วันเดียวกับที่ Mond ถาม</p></li>
+      <li class="ev w"><time>16 ต.ค.</time><i aria-hidden="true"></i><p><b>deploy ครั้งแรก</b> 55 commit วันที่หนักที่สุดของทั้งโปรเจกต์</p></li>
+      <li class="ev w"><time>20 ต.ค.</time><i aria-hidden="true"></i><p><b>flight log</b> แว่นจดทุกวินาที ใช้วัดทุกอย่างหลังจากนั้น</p></li>
+      <li class="ev w"><time>26 ต.ค.</time><i aria-hidden="true"></i><p><b>แว่นจำห้องได้</b> หัวหน้าห้องวางครัวแล้วแชร์ให้ทุกคน</p></li>
+      <li class="ev w"><time>29 ต.ค.</time><i aria-hidden="true"></i><p><b>ล็อกกับ Fortal OS</b> เล่นได้เฉพาะแว่นหน้างาน</p></li>
+      <li class="ev big w"><time>30 ต.ค.</time><i aria-hidden="true"></i><p><b>เวอร์ชัน 1.0.0</b> หน้าแรกเป็นตึกแถว หน้าโหลดเป็นประตูม้วน</p></li>
+      <li class="ev w"><time>31 ต.ค.</time><i aria-hidden="true"></i><p><b>จอบูธ</b> กล้องผู้ชม และ voice chat</p></li>
+      <li class="month">พฤศจิกายน <span>เว็บ</span></li>
+      <li class="ev w"><time>3 พ.ย.</time><i aria-hidden="true"></i><p><b>ชื่อ Order Up!</b> และโหมด casual เป็นค่าเริ่มต้น</p></li>
+      <li class="ev big w"><time>5 พ.ย.</time><i aria-hidden="true"></i><p><b>ครัวปั้นมือ</b> เป็นหน้าตาหลัก และเหลือ controller อย่างเดียว</p></li>
+      <li class="ev w"><time>6 พ.ย.</time><i aria-hidden="true"></i><p><b>fps 49 เป็น 64</b> เลิกสร้าง shader ใหม่ทุกครั้งที่เติมกระทะ</p></li>
+      <li class="ev w"><time>8 พ.ย.</time><i aria-hidden="true"></i><p><b>multiview</b> เป็นค่าเริ่มต้น Mond บอกว่าลื่นมาก</p></li>
+      <li class="ev w"><time>10 พ.ย.</time><i aria-hidden="true"></i><p><b>playtest ที่ห้าง</b> เพื่อนร่วมครัวเป็นตัวเชฟจาก LowPoly Studio</p></li>
+      <li class="ev big w"><time>12 พ.ย.</time><i aria-hidden="true"></i><p><b>“น่าจะเปิดขายให้เล่นแล้วล่ะ”</b> ปากขยับตามเสียง คุมกล้องทีวีจาก admin</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 1 -->
+<section class="card" id="two" data-chip="สองรอบ">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #02</span><h2>ครัวเดียว <em>ทำสองรอบ</em></h2></div><div class="stamp" aria-hidden="true">14 สัปดาห์</div></div>
+  <div class="body">
+    <p class="lead">รอบแรกทำให้ <b>เกมสนุก</b> บน Unity รอบสองทำให้ <b>เปิดเล่นได้จากลิงก์เดียว</b> โดยไม่ต้องติดตั้งอะไรลงแว่น</p>
+    <h3>commit ต่อสัปดาห์</h3>
+    <div class="chart weeks" role="img" aria-label="กราฟจำนวน commit ต่อสัปดาห์ สิงหาคมถึงพฤศจิกายน สีเขียวคือ Unity สีน้ำเงินคือเว็บ">
+      <svg viewBox="0 0 740 290" aria-hidden="true">
+      <line x1="30" y1="230" x2="730" y2="230" stroke="#26211d" stroke-width="1.5"/>
+      <rect x="32" y="14" width="460" height="4" rx="2" fill="#1d5843"/><text class="era" x="32" y="34" fill="#1d5843">Unity 10 สัปดาห์</text>
+      <rect x="496" y="14" width="228" height="4" rx="2" fill="#2b5c96"/><text class="era" x="496" y="34" fill="#2b5c96">เว็บ 4 สัปดาห์</text>
+      <rect class="bar u" x="40" y="224.8" width="30" height="5.2" rx="2"/>
+      <text class="v" x="55.0" y="218.8">4</text>
+      <text class="wk" x="55.0" y="248">3 ส.ค.</text>
+      <rect class="bar u" x="86" y="214.4" width="30" height="15.6" rx="2"/>
+      <text class="v" x="101.0" y="208.4">12</text>
+      <text class="wk" x="101.0" y="248">10</text>
+      <rect class="bar u" x="132" y="222.2" width="30" height="7.8" rx="2"/>
+      <text class="v" x="147.0" y="216.2">6</text>
+      <text class="wk" x="147.0" y="248">17</text>
+      <rect class="bar u" x="178" y="192.3" width="30" height="37.7" rx="2"/>
+      <text class="v" x="193.0" y="186.3">29</text>
+      <text class="wk" x="193.0" y="248">24</text>
+      <text class="v z" x="239.0" y="224.0">0</text>
+      <text class="wk" x="239.0" y="248">31</text>
+      <rect class="bar u" x="270" y="176.7" width="30" height="53.3" rx="2"/>
+      <text class="v" x="285.0" y="170.7">41</text>
+      <text class="wk" x="285.0" y="248">7 ก.ย.</text>
+      <rect class="bar u" x="316" y="209.2" width="30" height="20.8" rx="2"/>
+      <text class="v" x="331.0" y="203.2">16</text>
+      <text class="wk" x="331.0" y="248">14</text>
+      <text class="v z" x="377.0" y="224.0">0</text>
+      <text class="wk" x="377.0" y="248">21</text>
+      <rect class="bar u" x="408" y="205.3" width="30" height="24.7" rx="2"/>
+      <text class="v" x="423.0" y="199.3">19</text>
+      <text class="wk" x="423.0" y="248">28</text>
+      <rect class="bar u" x="454" y="226.1" width="30" height="3.9" rx="2"/>
+      <text class="v" x="469.0" y="220.1">3</text>
+      <text class="wk" x="469.0" y="248">5 ต.ค.</text>
+      <rect class="bar u" x="500" y="227.4" width="30" height="2.6" rx="2"/>
+      <rect class="bar w" x="500" y="123.4" width="30" height="104.0" rx="2"/>
+      <text class="v" x="515.0" y="117.4">82</text>
+      <text class="wk" x="515.0" y="248">12</text>
+      <rect class="bar w" x="546" y="144.2" width="30" height="85.8" rx="2"/>
+      <text class="v" x="561.0" y="138.2">66</text>
+      <text class="wk" x="561.0" y="248">19</text>
+      <rect class="bar w" x="592" y="101.3" width="30" height="128.7" rx="2"/>
+      <text class="v" x="607.0" y="95.3">99</text>
+      <text class="wk" x="607.0" y="248">26</text>
+      <rect class="bar w" x="638" y="55.8" width="30" height="174.2" rx="2"/>
+      <text class="v" x="653.0" y="49.8">134</text>
+      <text class="wk" x="653.0" y="248">2 พ.ย.</text>
+      <rect class="bar w" x="684" y="161.1" width="30" height="68.9" rx="2"/>
+      <text class="v" x="699.0" y="155.1">53</text>
+      <text class="wk" x="699.0" y="248">9</text>
+      <text class="note" x="561.0" y="118" text-anchor="middle">port</text>
+      <text class="note" x="653.0" y="34" text-anchor="middle">หน้าตาใหม่</text>
+      <text class="d" x="385" y="274">สัปดาห์ที่เริ่มวันจันทร์</text>
+      </svg>
+    </div>
+    <p class="swipe">ช่วง Unity อยู่ทางซ้าย ปัดกราฟดูได้</p>
+    <div class="legend"><span style="--c:var(--sign)">Unity 132 commit ใน 10 สัปดาห์</span><span style="--c:var(--print)">เว็บ 432 commit ใน 4 สัปดาห์</span></div>
+    <p>ช่องว่างในกราฟคือสัปดาห์ที่ไม่ได้แตะเกมนี้ ฝั่งเว็บแท่งสูงกว่ามาก เพราะกติกาของเกมแปลมาจาก Unity ได้เลย งานที่เหลือคือทำทุกอย่างรอบๆ กติกาใหม่ และแก้จากการเล่นจริงทุกวัน</p>
+
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="card" id="unity" data-chip="Unity">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #03</span><h2>ต้นแบบบน <em>Unity</em></h2></div><div class="stamp" aria-hidden="true">6 ส.ค.</div></div>
+  <div class="body">
+    <p class="lead">วันแรกคือ <b>6 ส.ค. 2026</b> โปรเจกต์ Unity 6 เปล่าๆ บน Meta XR SDK เป้าหมายแรกยังไม่ใช่อาหาร แต่คือ <b>ให้ทุกแว่นเห็นครัวตรงจุดเดียวกัน</b></p>
+    <div class="dates">
+      <div class="big"><time>6 ส.ค.</time><p><b>เริ่มโปรเจกต์ MR</b> เลือก Netcode for GameObjects ทำฉากทดลองที่มี passthrough ห้องจำลอง colocation และหยิบของแบบออนไลน์</p></div>
+      <div><time>11 ส.ค.</time><p><b>เลิก Relay ใช้ LAN ตรง</b> แว่นทุกเครื่องเจอกันในห้องได้จริง และเพิ่มแกนกติกาของครัว (kitchen core) พร้อมเทสต์</p></div>
+      <div><time>18–19 ส.ค.</time><p><b>ราวแขวนบิล</b> และกระดานเลือกตำแหน่ง วงจรหลักของเกมครบ แล้วตามมาด้วยตวง เท และไฟไหม้กระทะ</p></div>
+      <div><time>24–25 ส.ค.</time><p><b>รอบเกมมีตอนจบ</b> มีกริ่ง วันที่ 25 ทำ 27 commit ใบกะเพราของจริง แต่ละเตาสอนงานของตัวเอง ถังดับเพลิงถือสองมือ</p></div>
+      <div class="big"><time>11 ก.ย.</time><p><b>วันที่หนักที่สุดของรอบ Unity</b> 34 commit วัดห้องจริงวันจันทร์มาสร้างใหม่ในเอดิเตอร์ ทุกเครื่องตกลงพิกัดในกรอบของครัว</p></div>
+      <div><time>13–16 ก.ย.</time><p><b>ไข่ดาวสุกเป็นของมันเอง</b> กระทะมีพื้นผิวฟิสิกส์ คนด้วยตะหลิวได้ และเสียงครัวครบชุด</p></div>
+      <div><time>29–30 ก.ย.</time><p><b>ปอเปี๊ยะกับคีม</b> ของหกบนพื้น สองภาษา กระดานจบรอบเปิดทีละส่วนพร้อมตราประทับแซว</p></div>
+      <div><time>7 ต.ค.</time><p><b>กล้องหัวผู้เล่นส่งภาพไปจอผู้ชม</b> งานศิลป์กะเพรา และหน้าเมนู</p></div>
+      <div><time>14 ต.ค.</time><p><b>ข้าวไข่เจียว</b> ตอก ตี ทอด กลับ จัดจาน เป็นของสุดท้ายบน Unity</p></div>
+    </div>
+    <div class="g two">
+      <figure><a class="shot" href="img/unity-overview.webp"><img src="img/unity-overview.webp" width="1280" height="823" loading="lazy" alt="ครัวแบบ Unity เดิม โต๊ะสเตนเลสสีเทาสะท้อนแสง เตาและกระทะแขวนอยู่ด้านหลัง"></a><figcaption><b>หน้าตาแบบ Unity</b> ที่ยกมาเว็บช่วงแรก โมเดลและพื้นผิวเดิมทั้งหมด</figcaption></figure>
+      <div class="stack">
+        <h3>ขนาดของเกม Unity</h3>
+        <div class="bill">
+          <div><span>ประวัติงาน</span><b>132 commit</b></div>
+          <div><span>โค้ด C#</span><b>134,726 บรรทัด</b></div>
+          <div><span>กติกาที่ไม่ผูก Unity</span><b>20,015 บรรทัด</b></div>
+          <div><span>การทดสอบ</span><b>ราว 1,270 จุด</b></div>
+          <div><span>โมเดล วัสดุ เสียง</span><b>216 / 500 / 87</b></div>
+          <div class="tot"><span>ต้องติดตั้งแอปทุกแว่น</span><b>+ PC 1 เครื่อง</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="box print"><h4>กุญแจของการย้ายในรอบสอง</h4><p>กติกาครัว 20,015 บรรทัดเขียนแยกจาก Unity ตั้งแต่แรก พร้อมเทสต์ ตอนย้ายเลยแปลตรงๆ ได้ แล้วใช้เทสต์ชุดเดิมตรวจว่าแปลถูก</p></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="card" id="port" data-chip="ย้ายมาเว็บ">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #04</span><h2>ทั้งเกม <em>ในหนึ่งสัปดาห์</em></h2></div><div class="stamp" aria-hidden="true">15 ต.ค.</div></div>
+  <div class="body">
+    <p class="lead">15 ต.ค. Mond ถามว่าเกมนี้ <b>เปิดจาก Fortal OS ได้เลยไหม</b> ภายในวันนั้นครัวแรกก็เปิดขึ้นในเบราว์เซอร์ วันต่อมาตั้งมาตรฐานไว้ว่า <b>“อยากให้เหมือน Unity 100%”</b></p>
+    <ol class="flow">
+      <li><i>15</i><b>แปลกติกา</b>C# เป็น JavaScript 89 โมดูล เทสต์ผ่าน 1,246 ตัว ทำตั๋วเต็มใบได้ตั้งแต่วันแรก</li>
+      <li class="hot"><i>16</i><b>55 commit</b>วันที่หนักที่สุดของทั้งโปรเจกต์ ไล่ให้เหมือน Unity แล้ว deploy ครั้งแรก</li>
+      <li><i>16</i><b>ไฟล์เบาลง</b>บีบอัดของจาก 74 MB เหลือ 24 MB</li>
+      <li><i>18</i><b>มือจริง</b>หยิบ บีบ บิดปุ่ม จิ้ม ด้วยมือเปล่า</li>
+      <li class="cool"><i>20</i><b>flight log</b>แว่นจดทุกวินาที ใช้วัดทุกอย่างหลังจากนั้น</li>
+      <li><i>21</i><b>ของหกบนพื้น</b>และแว่นเริ่มที่ความละเอียด Medium</li>
+    </ol>
+    <div class="tw"><table>
+      <tr><th>งาน</th><th>Unity เดิม</th><th>เว็บใหม่</th></tr>
+      <tr><td>เซิร์ฟเวอร์</td><td>PC ในห้อง</td><td>ห้องบน Cloudflare</td></tr>
+      <tr><td>การเชื่อมต่อ</td><td>LAN ในห้อง</td><td>อินเทอร์เน็ต</td></tr>
+      <tr><td>วางครัว</td><td>สแกน QR</td><td>เทปแดงและน้ำเงินบนพื้น</td></tr>
+      <tr><td>ฟิสิกส์</td><td>PhysX</td><td>Rapier</td></tr>
+      <tr><td>เข้าเล่น</td><td>ติดตั้งแอป</td><td>เปิดจาก Fortal OS</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="card" id="venue" data-chip="สถานที่จริง">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #05</span><h2>เข้า <em>ห้องจริง</em></h2></div><div class="stamp" aria-hidden="true">v1.0.0</div></div>
+  <div class="body">
+    <p class="lead">เกมต้องเข้ากับ <b>ห้องจริงและหน้างานจริง</b> ของ Fortal ไม่ใช่แค่โต๊ะทำงาน</p>
+    <div class="g two">
+      <figure><a class="shot" href="img/setup-window-marks.webp"><img src="img/setup-window-marks.webp" width="1280" height="823" loading="lazy" alt="หน้าต่างในแว่นสำหรับตั้งครัว ให้ชี้จุดเทปแดงและน้ำเงินบนพื้น"></a><figcaption><b>ตั้งครัวด้วยเทป</b> ยิงเลเซอร์หาพื้น แล้วชี้จุดแดงกับจุดน้ำเงิน</figcaption></figure>
+      <figure><a class="shot" href="img/booth-on-cook.webp"><img src="img/booth-on-cook.webp" width="1280" height="823" loading="lazy" alt="จอบูธแบบถ่ายทอดสด กล้องตามเชฟที่กำลังทำอาหาร"></a><figcaption><b>จอบูธ</b> ถ่ายทอดสดให้คนรอบๆ ดู</figcaption></figure>
+    </div>
+    <ul>
+      <li><b>26 ต.ค.</b> แว่นจำห้องได้ หัวหน้าห้องวางครัวเป็นเงาก่อนแล้วแชร์ให้ทุกคน</li>
+      <li><b>27 ต.ค.</b> รวม 5 repo เป็น monorepo เดียว</li>
+      <li><b>29 ต.ค.</b> ล็อกให้เล่นได้เฉพาะแว่นของหน้างานผ่าน Fortal OS และผังสนาม Happitat 15 x 8 m จาก LowPoly Studio</li>
+      <li><b>30 ต.ค.</b> เวอร์ชัน 1.0.0 หน้าแรกเป็นตึกแถว หน้าโหลดเป็นประตูม้วน และทนเด็กกดทุกอย่าง</li>
+      <li><b>31 ต.ค.</b> กล้องผู้ชม จอบูธ และ voice chat</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="card" id="look" data-chip="หน้าตาใหม่">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #06</span><h2>ครัวที่ <em>ปั้นมือ</em></h2></div><div class="stamp" aria-hidden="true">5 พ.ย.</div></div>
+  <div class="body">
+    <p class="lead">Mond อยากได้ low-poly ที่ <b>ดูปั้นมือ</b> ไม่ใช่โมเดลที่ถูกลดโพลีจนเบี้ยว 5 พ.ย. หน้าตาใหม่จึงกลายเป็นค่าเริ่มต้น</p>
+    <div class="pair">
+      <figure><a class="shot" href="img/unity-overview.webp"><img src="img/unity-overview.webp" width="1280" height="823" loading="lazy" alt="ครัวมุมภาพรวมในหน้าตาแบบ Unity"></a><figcaption><b>ก่อน</b> หน้าตาแบบ Unity ยังเปิดได้ที่ <code>?look=unity</code></figcaption></figure>
+      <figure><a class="shot" href="img/look-overview.webp"><img src="img/look-overview.webp" width="1280" height="823" loading="lazy" alt="ครัวเดียวกันในหน้าตา toon ปั้นมือ ฟ้ายามเย็นสีชมพูส้ม หม้อหุงข้าวกลางโต๊ะ ใบออเดอร์มุมขวาบน"></a><figcaption><b>หลัง</b> ครัว toon ทำมือ ฟ้ายามเย็น ทุกชิ้นสร้างด้วยโค้ด</figcaption></figure>
+    </div>
+    <div class="g three">
+      <div class="box leaf"><span class="tag green">3 พ.ย.</span><h4>ชื่อ Order Up!</h4><p>Mond ตั้งชื่อเกม ส่วนใน repo ยังเป็น Order In</p></div>
+      <div class="box yolk"><span class="tag red">3 พ.ย.</span><h4>โหมด casual</h4><p>เป็นค่าเริ่มต้น หยิบขวดแล้วฝาเปิดเอง คนเล่นครั้งแรกสนุกได้เลย</p></div>
+      <div class="box print"><span class="tag blue">5 พ.ย.</span><h4>controller อย่างเดียว</h4><p>เลิกใช้มือเปล่า ทดสอบแค่ controller</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="card" id="crew" data-chip="เพื่อนร่วมครัว">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #07</span><h2>มีเพื่อน <em>และลื่นขึ้น</em></h2></div><div class="stamp" aria-hidden="true">fps</div></div>
+  <div class="body">
+    <p class="lead">Mond บอกว่า <b>“เฟรมเรทน้อยมากผ่าน wifi”</b> สัปดาห์นี้เลยไล่ fps บนแว่นจริงทุกวัน จนหลังเปิด multiview เขาบอกว่า <b>“ลื่นมากเลย fps ค่อนข้างนิ่ง”</b></p>
+    <h3>fps ตอนเล่น เทียบกับเป้า 72</h3>
+    <div>
+      <div class="fpsrow bad"><div class="lab">6 พ.ย. เช้า<small>shader สร้างใหม่ 25 ครั้งต่อรอบ</small></div><div class="trk"><span style="--v:49"></span></div><div class="val">49</div></div>
+      <div class="fpsrow good"><div class="lab">6 พ.ย. บ่าย<small>เล่นคนเดียว หลังแก้</small></div><div class="trk"><span style="--v:64"></span></div><div class="val">64</div></div>
+      <div class="fpsrow bad"><div class="lab">7 พ.ย.<small>3 คน กระทะเต็ม</small></div><div class="trk"><span style="--v:50"></span></div><div class="val">50</div></div>
+      <div class="fpsrow"><div class="lab">10 พ.ย.<small>playtest ที่ห้าง</small></div><div class="trk"><span style="--v:60"></span></div><div class="val">57–64</div></div>
+      <div class="fpsrow good"><div class="lab">12 พ.ย.<small>Mond บอก หลายคนเล่น</small></div><div class="trk"><span style="--v:62"></span></div><div class="val">60–63</div></div>
+    </div>
+    <p>เส้นสีเหลืองท้ายแถบคือ 72 ส่วนที่ยังขาดอยู่ราว 2–2.8 ms ของ CPU ต่อเฟรม รายละเอียดอยู่ใน Web MR Field Guide</p>
+    <div class="g two">
+      <figure><a class="shot" href="img/legs-walk-mid.webp"><img src="img/legs-walk-mid.webp" width="1280" height="823" loading="lazy" alt="ตัวละครผู้เล่นแบบ low poly ใส่เสื้อเชฟ กำลังก้าวเดิน"></a><figcaption><b>เพื่อนร่วมครัวมีขา</b> ก้าวตามคนใส่แว่นจริง แล้ววันที่ 10 กลายเป็นตัวเชฟจาก LowPoly Studio</figcaption></figure>
+      <div class="stack">
+        <h3>สิ่งที่ทำให้ลื่นขึ้น</h3>
+        <ul>
+          <li>เลิกสร้าง shader ใหม่ทุกครั้งที่เติมกระทะ</li>
+          <li>อาหารในกระทะรวมเหลือ 6 draw จาก 17</li>
+          <li><b>8 พ.ย.</b> multiview เป็นค่าเริ่มต้น</li>
+          <li><b>9 พ.ย.</b> FortalBoost ล็อก CPU แว่นหน้างานที่ level 4</li>
+          <li>ของที่นิ่งได้หลับในฟิสิกส์ การ์ดวาดไว้ก่อนตั้งแต่ lobby</li>
+          <li><b>10 พ.ย.</b> แก้ตามที่เจอที่ห้าง UI กระพริบ ถุงมือลอย แขนค้าง</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="card" id="today" data-chip="วันนี้">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #08</span><h2>เก็บงาน <em>ก่อนเปิดขาย</em></h2></div><div class="stamp" aria-hidden="true">12 พ.ย.</div></div>
+  <div class="body">
+    <p class="lead">Mond ใส่แว่นเล่น เจออะไรบอกทันที แก้ เทสต์ แล้วขึ้นเว็บในวันเดียวกัน ปิดท้ายด้วย <b>“โอเคแล้วนะ น่าจะเปิดขายให้เล่นแล้วล่ะ”</b></p>
+    <div class="g two">
+      <figure><a class="shot" href="img/today-tray-reach.webp"><img src="img/today-tray-reach.webp" width="900" height="560" loading="lazy" alt="ถาดวัตถุดิบเรืองแสงเมื่อมือถือทัพพีเข้าใกล้ พร้อมป้ายบอกว่าจะตักหรือคืน"></a><figcaption><b>ถาดเรืองเมื่อกดถึง</b> บอกว่ากดแล้วจะตักหรือคืน</figcaption></figure>
+      <figure><a class="shot" href="img/today-crate-pin.webp"><img src="img/today-crate-pin.webp" width="900" height="560" loading="lazy" alt="ป้ายตัวหนังสือสีส้มขอบดำเขียนว่าลังกระเทียมมาแล้ว ลอยอยู่เหนือลังพร้อมลูกศรชี้ลง"></a><figcaption><b>ลังของมาถึง</b> มีป้ายลอยและเสียง ได้ยินจากทิศของตู้เย็น</figcaption></figure>
+    </div>
+    <ol class="flow">
+      <li>ข้าวเป็นโดมมีเม็ด และเต็มหม้ออุ่น</li>
+      <li>แถบตำแหน่งใต้สายตาตอนเดินไปที่วง</li>
+      <li>มือปัดของเบาลง ไม่กระเด็น</li>
+      <li class="hot">ปากขยับตามเสียงพูด ทั้งในแว่นและจอทีวี</li>
+      <li>UI ใหม่ใช้สไตล์เดียวกับของเดิม</li>
+      <li class="cool">คุมกล้องจอทีวีจากหน้า admin มี preview จอเล็ก</li>
+      <li>หัวหน้าห้องกดเริ่มรอบเองได้</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="card" id="now" data-chip="ตอนนี้">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #09</span><h2>สถานะ <em>วันนี้</em></h2></div><div class="stamp" aria-hidden="true">พร้อม</div></div>
+  <div class="body">
+    <div class="g two">
+      <div class="stack">
+        <h3>พร้อมแล้ว</h3>
+        <ul>
+          <li>เล่นได้ครบรอบ 5 คน ทุกเมนู มีคะแนนกับคำแซวตอนจบ</li>
+          <li>fps 60–63 ที่ 72 Hz ตอนเล่นหลายคน</li>
+          <li>ขึ้นเว็บ 2 ที่ แบบล็อกหน้างาน และแบบเปิด เวอร์ชันล่าสุด <code>0cd7b54</code></li>
+          <li>จอทีวีบูธตัดกล้องเองหรือคุมจากหน้า admin ได้</li>
+          <li>หน้า admin ย้ายตำแหน่ง เตะแว่น และดูการตั้งห้องของทุกคน</li>
+          <li>เทสต์ core 1,271 sim 385 client 288 ผ่านหมด</li>
+        </ul>
+      </div>
+      <div class="stack">
+        <h3>ยังค้าง</h3>
+        <ul>
+          <li><b>fps ถึง 72</b> ต้องตัด CPU อีกราว 2–2.8 ms ต่อเฟรม</li>
+          <li><b>FortalBoost</b> มีแล้ว แต่ยังไม่ได้ใช้กับแว่นหน้างานจริง</li>
+          <li><b>deploy ทำรอบหาย</b> ต้อง deploy ตอนไม่มีคนเล่น</li>
+          <li><b>เสียงพูด</b> ถ้า Wi-Fi หน้างานแยกเครื่องออกจากกัน จะไม่ได้ยินกัน</li>
+          <li><b>ไม้ม็อบโมเดลใหม่</b> Mond พักไว้ก่อน</li>
+          <li><b>ภาพสดบนการ์ด ON AIR</b> ยังเป็นไอเดีย</li>
+        </ul>
+      </div>
+    </div>
+    <h3>วงจรเดียว วนทุกวัน</h3>
+    <ol class="flow">
+      <li class="hot"><i>1</i><b>เล่นจริง</b>Mond ใส่แว่นในห้องจริง บอกแบบคนพูด</li>
+      <li><i>2</i><b>หาสาเหตุ</b>อ่าน flight log ทำซ้ำให้เห็นก่อนแก้</li>
+      <li><i>3</i><b>แก้พร้อมเทสต์</b>เทสต์ใหม่กันไม่ให้กลับมาอีก</li>
+      <li class="cool"><i>4</i><b>Deploy</b>เมื่อ Mond สั่ง และเทสต์ผ่านครบ</li>
+    </ol>
+    <p class="lead">AI ทำให้เขียนเกมได้เร็ว แต่ <b>เกมดีขึ้นเพราะมีคนใส่แว่นเล่นจริงทุกวัน</b></p>
+  </div>
+</section>
+
+<p class="foot">สรุปจาก git log ของ <code>kitchen-mr</code> (132 commit) และ <code>moysed/order-in</code> (432 commit) บันทึกของ Almondo และ flight log ในแว่น เรื่องเล่าฉบับเต็มอยู่ที่ <a href="index.html" style="color:var(--yolk)">Order Up! Story</a> และสไลด์ที่ <a href="timeline.html" style="color:var(--yolk)">Timeline</a></p>
+</main>
+
+<dialog class="lb" id="lb" aria-label="ภาพขยาย">
+  <img id="lbImg" alt="">
+  <div class="lb-foot"><span id="lbCap"></span><button id="lbClose" type="button">ปิด</button></div>
+</dialog>
+
+<script>
+(function () {
+  var secs = [].slice.call(document.querySelectorAll('[data-chip]'));
+  var chips = document.getElementById('chips');
+  var links = secs.map(function (s) { var a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.dataset.chip; chips.appendChild(a); return a; });
+  var cur = -1;
+  function mark(i) {
+    if (i === cur) return; cur = i;
+    links.forEach(function (a, j) { a.classList.toggle('on', j === i); if (j === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    var a = links[i]; chips.scrollLeft = a.offsetLeft - chips.clientWidth / 2 + a.offsetWidth / 2;
+  }
+  mark(0);
+  function update() { var y = 140, best = 0; secs.forEach(function (s, i) { if (s.getBoundingClientRect().top <= y) best = i; }); mark(best); }
+  addEventListener('scroll', update, { passive: true });
+  function go(d) { var i = Math.max(0, Math.min(secs.length - 1, cur + d)); secs[i].scrollIntoView(); mark(i); }
+  document.getElementById('prev').onclick = function () { go(-1); };
+  document.getElementById('next').onclick = function () { go(1); };
+  addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.getElementById('lb').open) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+  });
+  var k = 1; try { k = parseFloat(localStorage.getItem('oup-story-k')) || 1; } catch (e) {}
+  function size(v) { k = Math.round(Math.max(.8, Math.min(1.5, v)) * 10) / 10; document.documentElement.style.setProperty('--k', k); try { localStorage.setItem('oup-story-k', k); } catch (e) {} }
+  size(k);
+  document.getElementById('small').onclick = function () { size(k - .1); };
+  document.getElementById('big').onclick = function () { size(k + .1); };
+  var lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg'), lbCap = document.getElementById('lbCap'), opener = null;
+  if (lb.showModal) {
+    [].forEach.call(document.querySelectorAll('a.shot'), function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault(); opener = a;
+        var im = a.querySelector('img'), fig = a.closest('figure'), fc = fig && fig.querySelector('figcaption');
+        lbImg.src = a.getAttribute('href'); lbImg.alt = im ? im.alt : '';
+        lbCap.textContent = fc ? fc.textContent : (im ? im.alt : '');
+        lb.showModal();
+      });
+    });
+    document.getElementById('lbClose').onclick = function () { lb.close(); };
+    lb.addEventListener('click', function (e) { if (e.target === lb) lb.close(); });
+    lb.addEventListener('close', function () { if (opener) opener.focus(); });
+  }
+})();
+document.querySelectorAll('.chart.weeks').forEach(function(c){ c.scrollLeft = c.scrollWidth; });
+</script>
+</body>
+</html>

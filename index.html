@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Up! Story</title>
+<meta name="description" content="เรื่องเล่าการย้ายเกมทำอาหาร MR แบบช่วยกันเล่น Order Up! จาก Unity มาเป็นเกมบนเว็บ">
+<style>
+/* Layout: one long night-time Thai shop. The game's own shop sign on top, a steel ticket rail for the chapter strip,
+   and every chapter is an order ticket off the game's order pad (blue print, rule lines, tear-off edge, steel clip).
+   Leads are written on the kitchen chalkboard. Tokens copied from order-in-web/index.html :root. */
+/* Fonts (Mond, 2026-11-07): IBM Plex Sans Thai for Thai, Figtree for English. Figtree carries no Thai, so Thai falls to Plex. */
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-300-normal.woff2") format("woff2"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Light.ttf") format("truetype"); font-weight: 300; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex Thai"; src: url("fonts/IBMPlexSansThai-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --sign: #1d5843; --sign-deep: #123a2c; --yolk: #f5bf2e; --chilli: #c8262b; --chilli-deep: #8e1a1e;
+  --steel-hi: #eef1f3; --steel: #a3acb4; --steel-lo: #59626a; --chalk: #f4f2ea;
+  --pad: #fdfdf8; --print: #2b5c96; --rule: #b8d0ea; --ink: #26211d; --ink-soft: #5d5650;
+  --night: #10151c; --slate: #1e2c26; --wood: #6e4a2c; --amber: #9a5b12;
+  --sign-face: "Figtree", "Plex Thai", "Leelawadee UI", Tahoma, sans-serif;
+  --body-face: "Figtree", "Plex Thai", "Leelawadee UI", "Noto Sans Thai", Tahoma, system-ui, sans-serif;
+  --jamb: 0px;
+  --k: 1;
+  --z: 1;
+}
+/* Big-screen reading (projector / TV at 1920 and up): scale the whole shop evenly, so the 1440 composition simply reads
+   larger from across the room instead of floating in a narrow column. Viewport-unit caps divide by --z to stay on screen. */
+@supports (zoom: 1) {
+  @media (min-width: 1600px) { :root { --z: 1.15; } }
+  @media (min-width: 1800px) { :root { --z: 1.3; } }
+  @media (min-width: 2400px) { :root { --z: 1.65; } }
+  @media (min-width: 3200px) { :root { --z: 2.2; } }
+  body { zoom: var(--z); }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(74px * var(--z)); -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--steel-lo) var(--night); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+body {
+  margin: 0; color: var(--chalk); font: 400 calc(18px * var(--k))/1.75 var(--body-face);
+  background-color: var(--night);
+  background-image:
+    radial-gradient(110% 50% at 50% 0, rgba(255,186,96,.16), transparent 70%),
+    linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  background-size: 100% 1400px, 44px 44px, 44px 44px;
+  background-repeat: no-repeat, repeat, repeat;
+  overflow-x: hidden;
+}
+::selection { background: var(--yolk); color: var(--sign-deep); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--print); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--yolk); outline-offset: 3px; }
+/* yolk vanishes on the cream order pad: inside pads and the lightbox the ring is print blue */
+.card :focus-visible, dialog :focus-visible { outline-color: var(--print); }
+.card .lead :focus-visible { outline-color: var(--yolk); }
+.skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--yolk); color: var(--ink); padding: 8px 14px; border-radius: 8px; font-weight: 700; }
+.skip:focus { top: 12px; }
+
+/* the shop's two painted pillars with the shutter's steel guide channels (wide screens only) */
+.jamb { display: none; }
+@media (min-width: 980px) {
+  :root { --jamb: 46px; }
+  .jamb { display: block; position: fixed; top: 0; bottom: 0; width: 46px; z-index: 1; pointer-events: none;
+    background:
+      linear-gradient(90deg, #12382b, var(--sign) 6px, #24684f 16px, var(--sign) 24px) left top / 26px 100% no-repeat,
+      linear-gradient(90deg, #3a4249, #c4cbd1 3px, #8e979f 7px, #1b2126 8px, #1b2126 12px, #8e979f 13px, #c4cbd1 17px, #3a4249 20px) 26px top / 20px 100% no-repeat; }
+  .jamb.l { left: 0; }
+  .jamb.r { right: 0; transform: scaleX(-1); }
+}
+
+/* ---------------------------------------------------------------- the painted shop sign */
+.sign { position: relative; z-index: 2; display: grid; justify-items: center; gap: 2px; text-align: center;
+  padding: 22px 24px 18px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.14)), var(--sign);
+  border-bottom: 4px solid var(--sign-deep); }
+.sign::before { content: ""; position: absolute; inset: 8px; border: 2px solid rgba(245,191,46,.55); border-radius: 3px; pointer-events: none; }
+.sign-name { margin: 0; font: 700 clamp(44px, 7vw, 86px)/1.2 var(--sign-face); font-synthesis: none; color: var(--yolk);
+  text-shadow: 0 3px 0 var(--chilli-deep), 0 5px 8px rgba(0,0,0,.35); }
+.sign-name .bang { color: var(--chalk); text-shadow: 0 3px 0 var(--chilli); }
+.sign-line { margin: 0; font-weight: 700; font-size: clamp(15px, 1.7vw, 19px); color: var(--chalk); text-wrap: balance; }
+.sign-line span { color: var(--yolk); }
+.drum { position: relative; z-index: 2; height: 20px;
+  background: linear-gradient(#4b535a, #b9c1c8 28%, var(--steel-hi) 42%, var(--steel) 68%, #3f474e); box-shadow: 0 8px 14px -6px rgba(0,0,0,.55); }
+
+/* ---------------------------------------------------------------- chapter strip: tickets on the steel rail */
+.strip { position: sticky; top: 0; z-index: 20; display: flex; gap: 10px; align-items: center;
+  padding: 9px max(16px, calc(var(--jamb) + 12px)); background: var(--sign-deep);
+  border-bottom: 3px solid #0b241b; box-shadow: 0 8px 16px -8px rgba(0,0,0,.7); }
+.chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; scrollbar-width: none; padding: 7px; margin: -5px -7px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips { -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
+.chips a { flex: none; color: rgba(244,242,234,.78); text-decoration: none; font: 700 14.5px/1 var(--body-face); padding: 9px 12px 8px;
+  border-radius: 99px; background: none; white-space: nowrap; }
+.chips a:hover { color: var(--chalk); background: rgba(255,255,255,.1); }
+.chips a.on { background: var(--yolk); color: var(--ink); }
+.tools { display: flex; gap: 4px; flex: none; }
+.tools button { font: 700 14px/1 var(--body-face); color: rgba(244,242,234,.85); border: 0; border-radius: 99px; min-width: 34px; height: 32px; cursor: pointer;
+  background: rgba(255,255,255,.1); }
+.tools button:hover { background: rgba(255,255,255,.2); color: var(--chalk); }
+.tools button:active { background: rgba(255,255,255,.06); }
+@media (pointer: coarse) { .tools button { height: 40px; } .chips a { padding: 12px 12px 11px; } }
+
+.wrap { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; display: grid; gap: 54px;
+  padding: 34px max(16px, calc(var(--jamb) + 20px)) 70px; }
+.wrap > * { min-width: 0; }
+
+/* ---------------------------------------------------------------- hero */
+.hero { display: grid; gap: 30px; }
+.hero-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 34px; align-items: center; }
+.hero h1 { margin: 0; font: 700 clamp(32px, 4.4vw, 56px)/1.38 var(--sign-face); font-synthesis: none; color: var(--chalk); text-wrap: balance;
+  text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.hero h1 em { font-style: normal; color: var(--yolk); text-shadow: 0 3px 0 var(--chilli-deep); }
+.hero .sub { margin: 14px 0 0; font-size: calc(19.5px * var(--k)); line-height: 1.7; color: #e9e6dc; max-width: 40em; }
+.crew { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+.crew li { background: rgba(244,242,234,.08); border: 1.5px solid rgba(245,191,46,.5); border-radius: 8px; padding: 6px 12px; font-size: calc(15px * var(--k)); line-height: 1.45; color: var(--chalk); }
+.crew b { color: var(--yolk); }
+.fine { margin: 14px 0 0; font-size: calc(15px * var(--k)); color: #c9c5b8; line-height: 1.6; }
+
+/* the shop's front window: the screenshot behind a roller shutter that rolls up once */
+.window { position: relative; margin: 0; padding: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, #3a4249, #c4cbd1 4%, #8e979f 8%, #c4cbd1 92%, #8e979f 96%, #3a4249);
+  box-shadow: 0 24px 50px -18px rgba(0,0,0,.85), 0 0 60px -10px rgba(255,186,96,.25); }
+.window .pane { position: relative; overflow: hidden; border-radius: 2px; }
+.window img { width: 100%; }
+.shutter { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.25)),
+    repeating-linear-gradient(#b7bfc6 0 3px, #dfe4e8 3px 9px, #9aa3ab 9px 14px, #5e676f 14px 16px);
+  animation: roll 1.5s cubic-bezier(.65,0,.25,1) .5s forwards; }
+.shutter::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px; border-top: 2px solid #2b3238;
+  background: linear-gradient(#7a838b, #4a525a 60%, #353c43); }
+@keyframes roll { to { transform: translateY(-102%); } }
+@media (prefers-reduced-motion: reduce) { .shutter { display: none; } }
+.window figcaption { margin: 10px 2px 0; font-size: calc(14.5px * var(--k)); line-height: 1.5; color: var(--ink); font-weight: 700; }
+
+/* stat tickets clipped on the steel rail */
+.rail { position: relative; }
+.rail-bar { height: 12px; border-radius: 6px; margin: 0 4px;
+  background: linear-gradient(var(--steel-hi), var(--steel) 55%, var(--steel-lo)); box-shadow: inset 0 1px 0 #fff, 0 5px 8px rgba(0,0,0,.55); }
+.tickets { list-style: none; margin: -4px 0 0; padding: 0 12px; max-width: none; display: grid; gap: 18px 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+@media (max-width: 640px) { .tickets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; padding: 0 4px; } .ticket { padding: 20px 10px 12px; } .ticket b { font-size: 24px !important; } }
+.tickets li { position: relative; padding-top: 14px; }
+.tickets li::before, .flow li::before, .card::before { content: ""; position: absolute; top: -2px; left: 50%; width: 22px; height: 22px; margin-left: -11px; z-index: 1;
+  border-radius: 4px 4px 7px 7px; background: linear-gradient(#dfe5ea, #8e9aa6); border: 2px solid #4f5a64; }
+.ticket { position: relative; height: 100%; display: grid; align-content: start; gap: 4px; padding: 22px 14px 14px; background: var(--pad); color: var(--ink);
+  border-radius: 2px 2px 8px 8px; box-shadow: 0 10px 16px -8px rgba(0,0,0,.75); transform-origin: 50% 0; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+.ticket::after { content: ""; position: absolute; left: 10px; right: 10px; top: 8px; border-top: 2px dashed var(--rule); }
+.tickets li:nth-child(odd) .ticket { transform: rotate(-.8deg); }
+.tickets li:nth-child(even) .ticket { transform: rotate(.7deg); }
+.ticket b { font: 700 clamp(30px, 3.2vw, 40px)/1.25 var(--sign-face); font-synthesis: none; color: var(--chilli); font-variant-numeric: tabular-nums; }
+.ticket span { font-size: calc(15.5px * var(--k)); line-height: 1.5; color: var(--ink-soft); font-weight: 700; }
+
+/* ---------------------------------------------------------------- the order pad (glossary + chapters) */
+.card { position: relative; margin-top: 12px; background: var(--pad); color: var(--ink); border-radius: 3px 3px 12px 12px;
+  box-shadow: 0 2px 0 #e3e6e2, 0 4px 0 #f6f7f3, 0 26px 44px -16px rgba(0,0,0,.8); }
+.card::before { top: -13px; width: 26px; height: 26px; margin-left: -13px; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end;
+  padding: 26px clamp(18px, 4vw, 48px) 14px; border-top: 12px solid var(--print); border-bottom: 2px solid var(--print); border-radius: 3px 3px 0 0;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgba(255,255,255,.7) 9px 13px) top / 100% 3px no-repeat,
+    linear-gradient(transparent 35px, var(--rule) 35px) 0 9px / 100% 36px repeat-y; }
+/* the 9px offset seats the order number on a rule instead of striking through it */
+.num { display: block; font: 700 calc(15px * var(--k))/1.3 var(--body-face); color: var(--print); letter-spacing: .02em; margin-bottom: 4px; }
+.head h2, .pad-title { margin: 0; font: 700 clamp(27px, 3.6vw, 44px)/1.42 var(--sign-face); font-synthesis: none; color: var(--ink); text-wrap: balance; }
+.head h2 em { font-style: normal; color: var(--chilli); }
+.stamp { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; text-align: center; transform: rotate(-11deg);
+  border: 3px double var(--chilli); color: var(--chilli); font: 700 15px/1.15 var(--sign-face); font-synthesis: none; padding: 6px; background: rgba(253,253,248,.8); }
+.body { padding: 26px clamp(18px, 4vw, 48px) 40px; display: grid; gap: 24px; }
+.body > * { min-width: 0; }
+
+/* the chalkboard lead */
+.lead { margin: 0; position: relative; padding: 18px 22px 20px; border-radius: 4px; color: var(--chalk);
+  background: radial-gradient(120% 140% at 20% 0, rgba(255,255,255,.07), transparent 60%), var(--slate);
+  border: 8px solid var(--wood); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4), 0 6px 0 -2px #4d3320;
+  font: 400 calc(21px * var(--k))/1.7 var(--body-face); max-width: none; }
+.lead b { color: var(--yolk); font-weight: 700; }
+
+h3 { margin: 22px 0 0; font: 700 calc(24px * var(--k))/1.4 var(--body-face); color: var(--sign); display: flex; gap: 10px; align-items: baseline; text-wrap: balance; }
+h3::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--yolk); box-shadow: 0 0 0 2px var(--sign); transform: translateY(1px) rotate(45deg); }
+h4 { margin: 0; font: 700 calc(19px * var(--k))/1.45 var(--body-face); color: var(--ink); }
+/* headings sit closer to what they introduce than to what came before */
+.body > h3 + *, .body > h4 + * { margin-top: -8px; }
+.body > h4 { margin-top: 6px; }
+.stack > h3:first-child { margin-top: 0; }
+p { margin: 0; max-width: 74ch; }
+ul, ol { margin: 0; padding-left: 1.3em; max-width: 76ch; display: grid; gap: 6px; }
+li::marker { color: var(--chilli); font-weight: 700; }
+b, strong { font-weight: 700; }
+.g { display: grid; gap: 20px; }
+.g > * { min-width: 0; }
+.g > .tw { align-self: start; }
+.two { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.stack { display: grid; gap: 12px; align-content: start; }
+
+.box { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border-radius: 10px; background: #f1f4f6; border: 1px solid #d3dae0; }
+.box p, .box ul { font-size: calc(17px * var(--k)); line-height: 1.7; }
+.box.yolk { background: #fff4d1; border-color: #ecd28a; }
+.box.chilli { background: #fce9e7; border-color: #efc2bd; }
+.box.leaf { background: #e5f1ea; border-color: #b7d6c4; }
+.box.print { background: #eaf1fa; border-color: #c4d6ec; }
+.tag { justify-self: start; font: 700 calc(14.5px * var(--k))/1.3 var(--body-face); color: var(--pad); background: var(--ink); border-radius: 99px; padding: 4px 11px; }
+.tag.red { background: var(--chilli); }
+.tag.green { background: var(--sign); }
+.tag.blue { background: var(--print); }
+.untested { display: inline-block; justify-self: start; font: 700 calc(13.5px * var(--k))/1.35 var(--body-face); color: #5a3305; background: #ffe7a6;
+  border: 2px dashed var(--amber); border-radius: 6px; padding: 2px 9px; white-space: nowrap; vertical-align: 2px; }
+
+/* tables: ruled order-pad lines, print-blue head */
+/* a table that scrolls sideways shows a soft shadow on the side that has more */
+.tw { overflow-x: auto; border-radius: 8px; border: 1px solid #d8e2ee; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: var(--steel) transparent;
+  background:
+    linear-gradient(90deg, #fff 40%, rgba(255,255,255,0)) left / 32px 100% no-repeat local,
+    linear-gradient(270deg, #fff 40%, rgba(255,255,255,0)) right / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(38,33,29,.24), transparent) left / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(38,33,29,.24), transparent) right / 14px 100% no-repeat scroll,
+    #fff; }
+table { border-collapse: collapse; width: 100%; font-size: calc(16.5px * var(--k)); line-height: 1.6; background: transparent; }
+table.wide { min-width: 640px; }
+table.wide:not(:has(th:nth-child(3))) { min-width: 0; }
+th { font: 700 calc(15px * var(--k))/1.4 var(--body-face); color: #fff; background: var(--print); text-align: left; padding: 10px 12px; white-space: nowrap; }
+td { padding: 9px 12px; vertical-align: top; border-bottom: 1px solid var(--rule); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 700; color: var(--ink); white-space: nowrap; }
+table.free td:first-child { white-space: normal; }
+td[rowspan] { border-bottom: 0; }
+td.n, th.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.n { font-weight: 700; color: var(--print); }
+code { font: 600 .86em/1.3 Consolas, "Cascadia Mono", monospace; background: #eef2f7; color: #1e3f69; padding: .08em .35em; border-radius: 4px; white-space: nowrap; }
+
+/* flows: tickets on the rail, one per step */
+.flow { list-style: none; padding: 12px 0 0; max-width: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 24px 12px; align-items: stretch; }
+.flow li { min-width: 0; position: relative; padding: 24px 14px 14px; background: #fff; border-radius: 2px 2px 8px 8px;
+  box-shadow: 0 0 0 1px #e0e3de, 0 8px 14px -8px rgba(38,33,29,.45); font-size: calc(16px * var(--k)); line-height: 1.6; }
+.flow li::after { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; border-top: 2px dashed var(--rule); }
+.flow li.hot { background: #fff8e4; } .flow li.cool { background: #f0f6fd; } .flow li.mint { background: #eef7f1; }
+.flow i { font: 700 14px/1 var(--body-face); font-style: normal; color: #fff; background: var(--chilli); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 99px;
+  display: inline-grid; place-items: center; margin-bottom: 6px; }
+.flow b { display: block; font: 700 calc(17px * var(--k))/1.45 var(--body-face); color: var(--ink); margin-bottom: 2px; }
+/* on a full-width pad, size the rail to the ticket count so no step is left hanging alone on a second row */
+@media (min-width: 1180px) {
+  .flow:has(> li:nth-child(3):last-child), .flow:has(> li:nth-child(6):last-child), .flow:has(> li:nth-child(9):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .flow:has(> li:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+/* photos */
+figure { margin: 0; display: grid; gap: 8px; align-content: start; }
+.shot { display: block; position: relative; border-radius: 6px; background: #fff; padding: 5px; box-shadow: 0 0 0 1px #dcdfda, 0 10px 18px -10px rgba(0,0,0,.5); cursor: zoom-in; }
+.shot img { width: 100%; border-radius: 3px; }
+.shot::after { content: ""; position: absolute; right: 12px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%;
+  transition: background-color .15s;
+  background: rgba(16,21,28,.72) center / 16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23f4f2ea' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='M10 10l4.5 4.5'/%3E%3C/svg%3E"); }
+.shot:hover::after { background-color: var(--print); }
+figcaption { font-size: calc(15px * var(--k)); line-height: 1.6; color: var(--ink-soft); }
+figcaption b { color: var(--ink); }
+.phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 18px; }
+.phones figure { max-width: 250px; justify-self: center; width: 100%; }
+
+/* before/after: Unity vs hand-built toon */
+.compare-wrap { display: grid; gap: 12px; }
+.views { display: flex; flex-wrap: wrap; gap: 6px; }
+.views button { font: 700 calc(15px * var(--k))/1 var(--body-face); min-height: 40px; padding: 0 14px; border-radius: 8px; border: 2px solid var(--print); background: #fff; color: var(--print); cursor: pointer; }
+.views button:hover { background: #eaf1fa; }
+.views button[aria-pressed="true"] { background: var(--print); color: #fff; }
+.compare { --pos: 50%; position: relative; border-radius: 6px; overflow: hidden; background: #222; aspect-ratio: 1280 / 823; box-shadow: 0 0 0 5px #fff, 0 0 0 6px #dcdfda, 0 12px 22px -10px rgba(0,0,0,.6); }
+.compare img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare .after { clip-path: inset(0 0 0 var(--pos)); }
+.compare .line { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 4px; margin-left: -2px; background: var(--yolk); box-shadow: 0 0 0 1px rgba(0,0,0,.35); pointer-events: none; }
+.compare .line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: var(--yolk); border: 3px solid var(--ink); }
+.compare .lab { position: absolute; bottom: 10px; padding: 4px 10px; border-radius: 6px; font: 700 calc(14px * var(--k))/1.3 var(--body-face); pointer-events: none; }
+.compare .lab.l { left: 10px; background: rgba(16,21,28,.82); color: var(--chalk); }
+.compare .lab.r { right: 10px; background: var(--yolk); color: var(--ink); }
+.range { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; font-weight: 700; font-size: calc(15px * var(--k)); color: var(--ink-soft); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border-radius: 99px; margin: 0; cursor: pointer;
+  background: linear-gradient(90deg, var(--print) var(--fill, 50%), var(--rule) var(--fill, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--chilli); border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,.35); }
+input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--chilli); border: 3px solid #fff; }
+
+/* commits chart */
+.chart { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--steel) transparent; border-radius: 8px; background: #fff; border: 1px solid #d8e2ee; padding: 10px 6px 4px; }
+.chart svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.chart .bar { fill: var(--sign); }
+.chart .bar.merge { fill: var(--print); }
+.chart .v { font: 700 13px var(--body-face); fill: var(--ink); text-anchor: middle; }
+.chart .v.z { fill: #6b7178; font-weight: 400; }
+.chart .d { font: 400 12.5px var(--body-face); fill: var(--ink-soft); text-anchor: middle; }
+.chart .m { font: 700 13px var(--body-face); fill: var(--print); }
+.chart .note { font: 700 12.5px var(--body-face); fill: var(--print); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: calc(14.5px * var(--k)); color: var(--ink-soft); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+
+/* score split and fps meters */
+.split { display: flex; border-radius: 8px; overflow: hidden; border: 2px solid var(--ink); }
+.split div { min-width: 0; padding: 12px 4px; text-align: center; font: 700 calc(14.5px * var(--k))/1.35 var(--body-face); color: #fff; }
+.split div small { display: block; font-weight: 400; font-size: .9em; }
+.meter { display: grid; gap: 4px; min-width: 150px; }
+.meter span { display: block; height: 12px; border-radius: 99px; width: calc(var(--v) / 72 * 100%); max-width: 100%; }
+.meter .b4 { background: #868f97; }
+.meter .af { background: var(--sign); }
+
+/* glossary */
+.gloss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 4px 28px; margin: 0; }
+.gloss div { padding: 8px 0 9px; border-bottom: 1px solid var(--rule); }
+.gloss dt { font-weight: 700; color: var(--print); font-size: calc(16px * var(--k)); line-height: 1.45; }
+.gloss dd { margin: 0; font-size: calc(15.5px * var(--k)); line-height: 1.6; color: var(--ink); }
+
+.foot { color: #c9c5b8; font-size: calc(15px * var(--k)); text-align: center; margin: 0 auto; max-width: 80ch; line-height: 1.7; }
+
+/* lightbox */
+dialog.lb { padding: 0; border: 0; border-radius: 6px; background: var(--pad); max-width: min(1240px, calc(94vw / var(--z))); max-height: calc(94vh / var(--z)); overflow: auto; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+dialog.lb::backdrop { background: rgba(16,21,28,.86); }
+dialog.lb img { max-height: calc(80vh / var(--z)); width: auto; margin: 0 auto; }
+dialog.lb .lb-foot { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 10px 14px; color: var(--ink); font-size: 15px; line-height: 1.5; }
+dialog.lb button { flex: none; font: 700 15px/1 var(--body-face); min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--chilli); color: #fff; cursor: pointer; }
+
+@media (max-width: 860px) {
+  .hero-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  body { font-size: calc(17px * var(--k)); }
+  .tools .nav { display: none; }
+  .stamp { width: 58px; height: 58px; font-size: 11.5px; }
+  .head { gap: 10px; padding-top: 22px; background-position: top, 0 5px; }
+  .lead { font-size: calc(18px * var(--k)); padding: 14px 16px 16px; border-width: 6px; }
+  h3 { font-size: calc(21px * var(--k)); }
+  .split div { font-size: 12.5px; padding: 10px 2px; }
+  .compare .lab { font-size: 12px; }
+}
+/* A loanword the browser's Thai dictionary does not know (ออเดอร์) split mid-word at a line end, or split the word beside it: kept whole with its neighbours. */
+.nw{white-space:nowrap}
+</style>
+</head>
+<body>
+<a class="skip" href="#game">ข้ามไปบทที่ 1</a>
+<div class="jamb l" aria-hidden="true"></div><div class="jamb r" aria-hidden="true"></div>
+
+<header class="sign">
+  <p class="sign-name">Order Up<span class="bang">!</span></p>
+  <p class="sign-line">เรื่องเล่าของ<span>ครัวกะเพรา</span> ที่ย้ายจาก Unity มา<span>เปิดบนเว็บ</span></p>
+</header>
+<div class="drum" aria-hidden="true"></div>
+
+<nav class="strip" aria-label="บทต่าง ๆ">
+  <div class="chips" id="chips"></div>
+  <div class="tools">
+    <button class="nav" id="prev" type="button" aria-label="บทก่อนหน้า">◀</button>
+    <button class="nav" id="next" type="button" aria-label="บทถัดไป">▶</button>
+    <button id="small" type="button" aria-label="ลดขนาดตัวอักษร">A−</button>
+    <button id="big" type="button" aria-label="เพิ่มขนาดตัวอักษร">A+</button>
+  </div>
+</nav>
+
+<main class="wrap" id="main">
+
+<section class="hero" id="top" data-chip="เริ่ม">
+  <div class="hero-top">
+    <div>
+      <h1>ครัวไทยในห้องจริง <em>เปิดได้จากลิงก์เดียว</em></h1>
+      <p class="sub">Order Up! เป็นเกมทำอาหารแบบ MR ให้ 2–5 คนยืนครัวเดียวกันในห้องจริง ช่วยกันทำกะเพรา ปอเปี๊ยะ และไข่เจียว นี่คือเรื่องการย้ายเกมนี้จากแอป Unity มาเล่นผ่านเว็บ โดยไม่ต้องติดตั้งแอป ภายใน 23 วัน</p>
+      <p class="fine">ภาพทุกภาพในหน้านี้จับจากเบราว์เซอร์บน PC ไม่ใช่ภาพจากในแว่น</p>
+    </div>
+    <figure class="window">
+      <div class="pane">
+        <div class="shutter" aria-hidden="true"></div>
+        <a class="shot" href="img/front-front-th.webp" style="padding:0;border-radius:0"><img src="img/front-front-th.webp" width="1280" height="823" alt="หน้าแรกของเกม ป้ายร้านสีเขียว ใต้ป้ายเป็นครัวไทยตอนเย็น ซ้ายเป็นกระดาษจดออเดอร์ให้ใส่ชื่อเชฟ รหัสห้อง และเลือกความยาก ขวาเป็นราวแขวนบิลของครัวที่เปิดอยู่"></a>
+      </div>
+      <figcaption>หน้าแรกของเกมจริง ร้านห้องแถวไทย ป้ายสีเขียว กับกระดาษ<span class="nw">จดออเดอร์</span></figcaption>
+    </figure>
+  </div>
+
+  <div class="rail">
+    <div class="rail-bar" aria-hidden="true"></div>
+    <ul class="tickets">
+      <li><div class="ticket"><b>23</b><span>วัน จาก 15 ต.ค. ถึง 6 พ.ย. 2026 มีงาน 16 วัน</span></div></li>
+      <li><div class="ticket"><b>369</b><span>ครั้งที่บันทึกงานลงระบบเก็บประวัติ (commit)</span></div></li>
+      <li><div class="ticket"><b>2,193</b><span>ข้อตรวจอัตโนมัติ ไม่ตกสักข้อ</span></div></li>
+      <li><div class="ticket"><b>49→64</b><span>fps ในแว่น ก่อนและหลังวันแก้เฟรมเรต</span></div></li>
+    </ul>
+  </div>
+
+  <div class="card" id="words">
+    <div class="head"><div><span class="num">ใบจดคำศัพท์</span><h2 class="pad-title">คำที่ใช้ <em style="font-style:normal;color:var(--chilli)">ในเรื่องนี้</em></h2></div></div>
+    <div class="body">
+      <dl class="gloss">
+        <div><dt>MR (Mixed Reality)</dt><dd>ความจริงผสม ใส่แว่นแล้วยังเห็นห้องจริง โดยมีของเสมือนวางทับอยู่</dd></div>
+        <div><dt>Port</dt><dd>ย้ายเกมไปทำงานบนอีกระบบ โดยให้เล่นแล้วรู้สึกเหมือนเดิม</dd></div>
+        <div><dt>Fortal Game SDK</dt><dd>ชุดเครื่องมือสำเร็จรูปของ Fortal มีห้องออนไลน์ เสียงพูด และการตั้งค่าแว่นมาให้</dd></div>
+        <div><dt>Fortal OS</dt><dd>ระบบของ Fortal ที่ใช้เปิดเกมบนแว่นของสถานที่</dd></div>
+        <div><dt>ห้อง</dt><dd>โปรแกรมบนคลาวด์ ห้องหนึ่งถือครัวหนึ่งหลัง และเป็นคนตัดสินว่าอะไรเกิดขึ้นจริง</dd></div>
+        <div><dt>เทปแดง / น้ำเงิน</dt><dd>เทปสองจุดบนพื้น บอกแว่นว่าครัวเสมือนอยู่ตรงไหนของห้องจริง</dd></div>
+        <div><dt>fps</dt><dd>จำนวนภาพต่อวินาที ยิ่งสูงยิ่งลื่น เกมนี้ตั้งไว้ 72</dd></div>
+        <div><dt>Draw call</dt><dd>จำนวนครั้งที่เกมสั่งการ์ดจอวาด ยิ่งน้อยยิ่งเบา</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- 1 -->
+<section class="card" id="game" data-chip="เกมนี้">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #01</span><h2>ครัวห้าคน <em>ในห้องจริง</em></h2></div><div class="stamp" aria-hidden="true">5 คน</div></div>
+  <div class="body">
+    <p class="lead">ใส่แว่นแล้ว ห้องธรรมดากลายเป็นครัวร้านอาหารไทย เพื่อนยืนอยู่ตรงหน้าตัวจริง และมีคนเดียว ที่<span class="nw">อ่านออเดอร์ได้</span> <b>คนนั้นต้องตะโกนบอกทั้งครัว</b></p>
+    <p>ผู้เล่น 2–5 คนใส่แว่น Quest คนละเครื่อง ยังเห็นห้องจริงผ่านกล้องหน้าแว่น เพียงแต่มีเตา ซิงก์ และโต๊ะเสมือนตั้งอยู่ด้วย ทุกคนเดินจริง และยื่นจานส่งกันจากมือถึงมือ ความสนุกมาจากท่าทางจริง (โยน ผัด ตอกไข่ ขัด เท) การส่งของ และช่วงเร่งมือที่จบด้วยการโดนบอร์ดแซว</p>
+    <div class="g two">
+      <figure><a class="shot" href="img/diners-diners-seated.webp"><img src="img/diners-diners-seated.webp" width="1280" height="823" loading="lazy" alt="กระดานเลือกตำแหน่งในเกม มีการ์ด 5 ใบ เชฟใหญ่ เชฟครัวเย็น เชฟครัวร้อน เชฟเครื่องเคียง และล้าง-เติมของ ด้านล่างเขียนว่า พร้อม 1/5 และปุ่มเริ่มเกม"></a><figcaption><b>กระดานเลือกตำแหน่ง</b> เดินไปยืนในวงบนพื้น 3 วินาทีเพื่อเลือก</figcaption></figure>
+      <div class="stack">
+        <h3>กติกา 7 ข้อ</h3>
+        <ol>
+          <li><b>ห้าตำแหน่ง หนึ่งทีม</b> แต่ช่วยงานตรงไหนก็ได้</li>
+          <li><b>เชฟใหญ่คนเดียว<span class="nw">อ่านออเดอร์ได้</span></b> จึงต้องตะโกนบอกทั้งห้อง</li>
+          <li><b>ทำอาหารจริง</b> ใส่น้ำมัน เปิดไฟ ผัด ปรุง ของไหม้ไม่นับ</li>
+          <li><b>จัดจาน วางที่ช่องส่ง แล้วกดกริ่ง</b></li>
+          <li><b>ลูกค้ารอได้จำกัด</b> 105 วินาทีเมื่อเล่น 5 คน เดินออกนับเป็นศูนย์</li>
+          <li><b>จานสะอาดมาจากซิงก์เท่านั้น</b> ไฟไหม้และของหกเสียคะแนน</li>
+          <li><b>คะแนนเต็ม 100</b> แปลงเป็นดาว 1–5 ดวง แล้วบอร์ดแซวจุดที่พลาดบ่อยที่สุด</li>
+        </ol>
+      </div>
+    </div>
+
+    <h3>5 ตำแหน่งในครัว</h3>
+    <div class="tw"><table class="wide">
+      <tr><th>#</th><th>ตำแหน่ง</th><th>งานหลัก</th></tr>
+      <tr><td>01</td><td>เชฟใหญ่</td><td>อ่านใบสั่ง <span class="nw">บอกออเดอร์</span> ตรวจจาน แล้วกดกริ่ง</td></tr>
+      <tr><td>02</td><td>เชฟครัวเย็น</td><td>ตวงวัตถุดิบส่งให้กระทะ และห่อปอเปี๊ยะ</td></tr>
+      <tr><td>03</td><td>เชฟครัวร้อน</td><td>ผัดกะเพรา ใบกะเพราใส่เป็นอย่างสุดท้าย</td></tr>
+      <tr><td>04</td><td>เชฟเครื่องเคียง</td><td>ตักข้าว ทอดไข่ และจัดจาน</td></tr>
+      <tr><td>05</td><td>ล้าง - เติมของ</td><td>ล้างจานและกระทะ เก็บกวาด และเติมของ</td></tr>
+    </table></div>
+    <p>คนไม่ครบก็เล่นได้ งานของที่นั่งว่างไปตกที่ตำแหน่งที่ใกล้ที่สุด เล่นคนเดียว <span class="nw">ออเดอร์มา</span>ช้าลงครึ่งหนึ่งและได้แต่เมนูง่าย</p>
+
+    <h3>มีแค่ 3 เมนู</h3>
+    <div class="g three">
+      <div class="box yolk"><span class="tag red">เมนูหลัก</span><h4>ข้าวผัดกะเพรา</h4><p>หมูหรือไก่ พริก 0–3 เม็ด ไข่ดาวหรือไม่ และข้าวน้อย ปกติ หรือเยอะ</p></div>
+      <div class="box yolk"><span class="tag red">ของทอด</span><h4>ปอเปี๊ยะทอด</h4><p>ห่อเอง ทอดด้วยคีม จานละ 2–4 ชิ้น พร้อมน้ำจิ้ม</p></div>
+      <div class="box yolk"><span class="tag red">เมนูไข่</span><h4>ข้าวไข่เจียว</h4><p>ตอกไข่ ตีด้วยส้อม ทอด กลับหนึ่งครั้ง แล้ววางบนข้าว</p></div>
+    </div>
+    <div class="g two">
+      <figure><a class="shot" href="img/gallery-krapao.webp"><img src="img/gallery-krapao.webp" width="1280" height="823" loading="lazy" alt="จานกะเพราหลายแบบบนโต๊ะสเตนเลส ทั้งสุก ดิบ และไหม้ บางจานมีไข่ดาว ข้างหลังเป็นหม้อหุงข้าว"></a><figcaption><b>กะเพราแบบต่าง ๆ</b> ทั้งสุก ดิบ และไหม้</figcaption></figure>
+      <figure><a class="shot" href="img/gallery-rolls.webp"><img src="img/gallery-rolls.webp" width="1280" height="823" loading="lazy" alt="ปอเปี๊ยะสามจาน ซ้ายยังดิบสีครีม กลางทอดสุกสีส้ม ขวาไหม้สีน้ำตาลเข้ม ด้านหลังมีไข่เจียวสีเหลืองหนึ่งแผ่น"></a><figcaption><b>ปอเปี๊ยะสามสถานะ</b> ดิบ สุก และไหม้</figcaption></figure>
+    </div>
+    <div class="box print"><h4>โหมดสบาย ๆ กับโหมดเชฟ</h4><p>ห้องใหม่เริ่มที่โหมด <b>สบาย ๆ</b> รอบละ 6 นาที <span class="nw">ออเดอร์ไม่</span>เกิน 2 ใบ ไหม้ช้า และมีการ์ดแนะนำทุกขั้น ส่วนโหมด <b>เชฟ</b> ใช้ความยากแบบเกมเดิม</p></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="card" id="unity" data-chip="Unity">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #02</span><h2>ต้นฉบับบน <em>Unity</em></h2></div><div class="stamp" aria-hidden="true">Unity</div></div>
+  <div class="body">
+    <p class="lead">เกมเดิมเล่นได้จริงอยู่แล้ว แต่เป็นแอปที่ต้องติดตั้งลงแว่นทุกเครื่อง ต้องมี <b>คอมพิวเตอร์หนึ่งเครื่องในห้อง</b> และต้อง <b>สแกน QR</b> ก่อนเล่น</p>
+    <p><b>Unity</b> คือโปรแกรมสร้างเกมที่ทำออกมาเป็นแอปให้ติดตั้ง เกมเดิมเริ่มทำเมื่อ 6 ส.ค. 2026 ตั้งใจไว้สำหรับศูนย์การเรียนรู้ของเด็ก โดยมีพนักงานคอยดูแล</p>
+    <div class="tw"><table class="wide">
+      <tr><th>ขนาดของเกมเดิม</th><th class="n">ตัวเลข</th><th>ความหมาย</th></tr>
+      <tr><td>ประวัติงาน</td><td class="n">132 commit</td><td>6 ส.ค. ถึง 14 ต.ค. 2026</td></tr>
+      <tr><td>โค้ด C#</td><td class="n">134,726 บรรทัด</td><td>ส่วนกติกา 20,015 บรรทัดไม่ผูกกับ Unity ซึ่งเป็นกุญแจของการย้าย</td></tr>
+      <tr><td>การทดสอบ</td><td class="n">ราว 1,270 จุด</td><td>ส่วนใหญ่ตรวจกติกาโดยไม่ต้องเปิด Unity</td></tr>
+      <tr><td>ของในเกม</td><td class="n">234 แม่พิมพ์</td><td>โมเดล 216 ไฟล์ วัสดุ 500 แบบ และเสียง 87 ไฟล์</td></tr>
+    </table></div>
+    <h3>เกมเดิมทำงานอย่างไร</h3>
+    <ol class="flow">
+      <li class="cool"><b>PC หนึ่งเครื่องในห้อง</b>เป็นทั้งเซิร์ฟเวอร์ ห้องควบคุม และจอทีวี</li>
+      <li><b>แว่นหา PC เอง</b>ผ่านเครือข่ายในห้อง (LAN)</li>
+      <li class="hot"><b>สแกน QR</b>แผ่น QR บนพื้นบอกทุกแว่นว่าครัวอยู่ตรงไหน</li>
+      <li><b>แว่นสแกนห้อง</b>ห้องจริงที่ใช้มีขนาดราว 4.5 × 4.8 เมตร</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="card" id="port" data-chip="Port">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #03</span><h2>ย้ายครัว <em>ทีละชิ้น</em></h2></div><div class="stamp" aria-hidden="true">Port</div></div>
+  <div class="body">
+    <p class="lead">วันที่ 15 ต.ค. Mond ถามว่าเกมนี้ย้ายไปเว็บได้ไหม สิ่งที่อยากได้คือ <b>กดเปิดจาก Fortal OS แล้วเล่นได้เลย</b> ภายในวันนั้นเอง ครัวแรกก็เปิดขึ้นในเบราว์เซอร์</p>
+    <p>โค้ด Unity ใช้บนเว็บตรง ๆ ไม่ได้ ทีมจึงแปลกติกาและเขียนส่วนอื่นใหม่ บน <b>Fortal Game SDK</b> ซึ่งมีการวาด 3 มิติในเบราว์เซอร์ โหมดแว่น และห้องออนไลน์มาให้แล้ว Mond ขอเวลา 1 สัปดาห์ แผนตอบตามจริงว่าสัปดาห์แรกได้ตัวที่เล่นได้ แต่ให้เหมือนครบน่าจะ 5–8 สัปดาห์</p>
+    <div class="box yolk"><h4>มาตรฐานที่ Mond ตั้ง</h4><p>“อยากให้เหมือน Unity 100%” ทีมจึงยึดกฎข้อเดียว อะไรที่ Unity มีข้อมูลอยู่แล้ว ให้ดึงมาใช้ อย่าคิดขึ้นใหม่</p></div>
+    <h3>8 ขั้นของการย้าย</h3>
+    <ol class="flow">
+      <li><i>1</i><b>แปลกติกา</b>C# เป็น JavaScript ทีละไฟล์ วันแรกผ่านเทสที่แปลมา 1,246 ข้อ</li>
+      <li><i>2</i><b>ดึงของจาก Unity</b>ฉาก โมเดล วัสดุ และเสียง</li>
+      <li><i>3</i><b>ห้องเป็นคนตัดสิน</b>ครัวทั้งหลังรันบนคลาวด์</li>
+      <li><i>4</i><b>เล่นในเบราว์เซอร์</b>หยิบ วาง ส่ง และโยน ได้ตั้งแต่วันแรก</li>
+      <li class="hot"><i>5</i><b>ฟิสิกส์จริง</b>ของตก ประตูตู้เย็น และอาหารในกระทะ</li>
+      <li><i>6</i><b>ไฟล์เบาลง</b>ย่อภาพ ส่วนเสียงคงคุณภาพเดิม</li>
+      <li><i>7</i><b>เมนูครบ</b>19 ต.ค. ไข่เจียว ปอเปี๊ยะ และถังดับเพลิงเข้าครัว</li>
+      <li class="mint"><i>8</i><b>เทียบภาพ</b>ถ่าย Unity กับเว็บจากมุมเดียวกัน แล้วไล่แก้จุดที่ต่าง</li>
+    </ol>
+    <div class="g two">
+      <figure><a class="shot" href="img/unity-cold.webp"><img src="img/unity-cold.webp" width="1280" height="823" loading="lazy" alt="ครัวเย็นบนเว็บในหน้าตาแบบ Unity โต๊ะสเตนเลสสะท้อนแสง ถ้วยตวงเรียงกัน ถาดวัตถุดิบ และป้ายจำนวนของที่เหลือ"></a><figcaption><b>ช่วงแรกของการ port</b> เว็บใช้โมเดลและพื้นผิวจาก Unity ตรง ๆ</figcaption></figure>
+      <div class="tw"><table>
+        <tr><th>งาน</th><th>Unity เดิม</th><th>เว็บใหม่</th></tr>
+        <tr><td>เซิร์ฟเวอร์</td><td>PC ในห้อง</td><td>ห้องบนคลาวด์</td></tr>
+        <tr><td>การเชื่อมต่อ</td><td>วง LAN ในห้อง</td><td>ผ่านอินเทอร์เน็ต</td></tr>
+        <tr><td>วางครัว</td><td>สแกน QR</td><td>เทปแดงและน้ำเงินบนพื้น</td></tr>
+        <tr><td>เข้าเล่น</td><td>ติดตั้งแอป</td><td>เปิดจาก Fortal OS</td></tr>
+        <tr><td>สิ่งที่ต้องแลก</td><td>เล่นได้โดยไม่มีเน็ต</td><td>ต้องมีเน็ตตลอดการเล่น</td></tr>
+      </table></div>
+    </div>
+    <h3>ที่ตั้งใจทำต่างจาก Unity</h3>
+    <div class="tw"><table class="wide">
+      <tr><th>เรื่อง</th><th>บนเว็บ</th><th>ทำไม</th></tr>
+      <tr><td>ไข่ดาว</td><td>ค่อย ๆ สุก สีเปลี่ยนตามความสุก</td><td>Mond ขอ</td></tr>
+      <tr><td>น้ำมันในกระทะ</td><td>น้อยลง วัดเป็นมิลลิลิตร</td><td>ของเดิมดูเยอะเกินไปสำหรับกะเพรา</td></tr>
+      <tr><td>บอร์ดจบรอบ</td><td>เป็นบิลร้านอาหาร</td><td>ให้เข้ากับร้าน</td></tr>
+      <tr><td>ห้องอาหาร</td><td>มีลูกค้านั่งกิน</td><td>Unity ไม่มี</td></tr>
+      <tr><td>การควบคุม</td><td>ใช้จอยเท่านั้น</td><td>Mond: “ไม่เอามือเปล่าแล้ว”</td></tr>
+    </table></div>
+    <div class="box chilli"><h4>ลองแล้ว ไม่ไปต่อ</h4><ul>
+      <li>ให้แว่นแตะปลายนิ้วกันเพื่อวางครัว Mond บอกว่า “เอาแบบแปะเทปเหมือนเดิม”</li>
+      <li>ลดเหลี่ยมโมเดล Unity อัตโนมัติ ชามกลายเป็นก้อน</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="card" id="net" data-chip="ห้อง">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #04</span><h2>ห้องเป็นคนตัดสิน <em>แว่นแค่บอกว่าอยากทำอะไร</em></h2></div><div class="stamp" aria-hidden="true">ห้อง</div></div>
+  <div class="body">
+    <p class="lead">ครัวหนึ่งหลังอยู่ใน <b>ห้อง</b> หนึ่งห้องบนคลาวด์ ทุกจาน ทุกกระทะ และทุกคะแนน อยู่ในมือห้อง แว่นบอกแค่ว่าหัวกับมืออยู่ตรงไหน และอยากทำอะไร ทุกคนจึงเห็นผลตรงกัน</p>
+    <ol class="flow">
+      <li class="cool"><i>1</i><b>แว่นส่งท่าทาง</b>หัวและมือสองข้าง ทุกราว 50 มิลลิวินาที</li>
+      <li><i>2</i><b>แว่นจับท่า</b>เท ผัด ขัด โยน แล้วส่งเป็นคำขอ</li>
+      <li class="hot"><i>3</i><b>ห้องตัดสิน</b>ตรวจว่ามือเอื้อมถึงไหม แล้วใช้กติกา 20 ครั้งต่อวินาที</li>
+      <li><i>4</i><b>ห้องประกาศ</b>ส่งเฉพาะของที่เปลี่ยนให้ทุกเครื่อง</li>
+      <li class="mint"><i>5</i><b>ทุกจอวาดตาม</b></li>
+    </ol>
+    <div class="tw"><table class="wide">
+      <tr><th>ส่วน</th><th>เปรียบเหมือน</th><th>จริง ๆ คืออะไร</th></tr>
+      <tr><td>แว่นหรือ PC</td><td>พนักงานในครัว</td><td>ส่งท่าทางและคำขอ แล้ววาดตามที่ห้องบอก</td></tr>
+      <tr><td>ห้อง</td><td>ผู้จัดการที่จดทุกอย่าง</td><td>โปรแกรมหนึ่งตัวต่อหนึ่งครัวบน Cloudflare รันกติกาและฟิสิกส์</td></tr>
+      <tr><td>คำขอ</td><td>ใบสั่ง</td><td>เช่น หยิบ เท ผัด โยน แว่นรู้ผลจากรอบประกาศถัดไป</td></tr>
+    </table></div>
+    <h3>อาหารในกระทะ คิดในห้อง</h3>
+    <p>ห้องคำนวณทุกชิ้นในกระทะทั้ง 4 ใบ แล้วบีบข้อมูลให้เล็กก่อนส่ง ส่งถี่ตอนอาหารลอย และแทบไม่ส่งตอนนิ่ง</p>
+    <div class="g two">
+      <figure><a class="shot" href="img/wok-wok-food-toss.webp"><img src="img/wok-wok-food-toss.webp" width="1280" height="823" loading="lazy" alt="กระทะบนเตามีกรอบสีเขียวเรืองแสงและป้ายหยิบกระทะผัด อาหารชิ้นเล็กลอยขึ้นจากกระทะ ป้ายด้านบนเขียนว่ากำลังสุก"></a><figcaption><b>โยนกระทะ</b> ชิ้นอาหารลอยขึ้น</figcaption></figure>
+      <figure><a class="shot" href="img/wok-wok-food-settled.webp"><img src="img/wok-wok-food-settled.webp" width="1280" height="823" loading="lazy" alt="กระทะเดิมหลังอาหารตกลงมากองอยู่กลางกระทะ"></a><figcaption><b>ตกกลับลงกระทะ</b></figcaption></figure>
+      <figure><a class="shot" href="img/wok-wok-pour-middle.webp"><img src="img/wok-wok-pour-middle.webp" width="1280" height="823" loading="lazy" alt="กระทะเอียงเหนือจานข้าวบนช่องส่ง อาหารกำลังไหลลงจาน"></a><figcaption><b>เทกะเพราลงจาน</b></figcaption></figure>
+      <figure><a class="shot" href="img/wok-wok-pour-after.webp"><img src="img/wok-wok-pour-after.webp" width="1280" height="823" loading="lazy" alt="กระทะยังเอียงอยู่เหนือจาน อาหารกองบนข้าวในจานแล้ว"></a><figcaption><b>หลังเท</b> อาหารอยู่บนข้าว</figcaption></figure>
+    </div>
+    <div class="g two">
+      <div class="box"><h4>เน็ตหลุดแล้วกลับมา</h4><p>ผู้เล่นได้ที่นั่งคืนภายใน 3 นาที</p></div>
+      <div class="box chilli"><h4>จุดอ่อนที่ยังอยู่</h4><p>ห้องจำครัวไว้ในหน่วยความจำอย่างเดียว ทุกครั้งที่ปล่อยเวอร์ชันใหม่ รอบที่เล่นอยู่จะเริ่มใหม่</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="card" id="numbers" data-chip="ตัวเลข">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #05</span><h2>ตัวเลข <em>ของครัวนี้</em></h2></div><div class="stamp" aria-hidden="true">369</div></div>
+  <div class="body">
+    <div class="tw"><table class="wide">
+      <tr><th></th><th>Unity</th><th>เว็บ</th></tr>
+      <tr><td>ช่วงเวลา</td><td>70 วัน</td><td>23 วัน</td></tr>
+      <tr><td>commit</td><td class="n">132</td><td class="n"><b style="color:var(--print)">369</b></td></tr>
+      <tr><td>โค้ด</td><td>C# 134,726 บรรทัด</td><td>JavaScript 140,848 บรรทัด</td></tr>
+      <tr><td>การทดสอบ</td><td>ราว 1,270 จุด</td><td>2,193 ข้อ</td></tr>
+    </table></div>
+    <h3>ตัวเลขในกติกา</h3>
+    <div class="tw"><table class="wide">
+      <tr><th>เรื่อง</th><th class="n">ค่า</th><th>ความหมาย</th></tr>
+      <tr><td>ความยาวรอบ</td><td class="n">10 นาที</td><td>พนักงานตั้งได้ 2–30 นาที โหมดสบาย ๆ รอบละ 6 นาที</td></tr>
+      <tr><td>ใบสั่งใบแรก</td><td class="n">10 วินาที</td><td>หลังเปิดร้าน สามใบแรกเป็นเมนูง่าย</td></tr>
+      <tr><td>ใบสั่งถัดไป</td><td class="n">75 → 30 วินาที</td><td>ถี่ขึ้นเรื่อย ๆ</td></tr>
+      <tr><td>ลูกค้ารอได้</td><td class="n">105 วินาที</td><td>เมื่อเล่น 5 คน ทีมเล็กรอได้นานกว่า</td></tr>
+      <tr><td>ไฟไหม้</td><td class="n">6 วินาที · −6</td><td>กระทะไหม้บนไฟแรง ต้องใช้ถังดับเพลิง</td></tr>
+      <tr><td>ของหก</td><td class="n">−2</td><td>ทุก 30 วินาทีจนกว่าจะเช็ด</td></tr>
+    </table></div>
+    <h4>หนึ่งจานเต็ม 100 คะแนน</h4>
+    <div class="split" role="img" aria-label="คะแนนต่อจาน ถูกต้อง 40 คุณภาพ 25 ความสะอาด 15 การจัดจาน 10 ความเร็ว 10">
+      <div style="flex:40;background:var(--sign)">ถูกต้อง<small>40</small></div>
+      <div style="flex:25;background:var(--print)">คุณภาพ<small>25</small></div>
+      <div style="flex:15;background:var(--chilli)">สะอาด<small>15</small></div>
+      <div style="flex:10;background:var(--yolk);color:var(--ink)">จัดจาน<small>10</small></div>
+      <div style="flex:10;background:var(--steel-lo)">เร็ว<small>10</small></div>
+    </div>
+    <div class="g two">
+      <div class="tw"><table>
+        <tr><th>ดาว</th><th class="n">คะแนนทีม</th><th>บอร์ดพูดว่า</th></tr>
+        <tr><td>★★★★★</td><td class="n">92–100</td><td>Chef's kiss!</td></tr>
+        <tr><td>★★★★</td><td class="n">80–91</td><td>So close to legend!</td></tr>
+        <tr><td>★★★</td><td class="n">65–79</td><td>Not too shabby! but...</td></tr>
+        <tr><td>★★</td><td class="n">50–64</td><td rowspan="2">แซวจุดแย่ที่สุด เช่น ไฟไหม้ “Chef or arsonist?”</td></tr>
+        <tr><td>★</td><td class="n">0–49</td></tr>
+      </table></div>
+      <div class="box"><h4>คะแนนทีม</h4><p>เฉลี่ยจากลูกค้าทุกคน ลูกค้าที่เดินออกหรือยังรออยู่นับเป็นศูนย์ และมีเหรียญ 6 แบบ เช่น ครัวสะอาด และทุกคนได้ช่วย</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="card" id="look" data-chip="หน้าตา">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #06</span><h2>จากหน้าตา Unity <em>สู่ toon ทำมือ</em></h2></div><div class="stamp" aria-hidden="true">Toon</div></div>
+  <div class="body">
+    <p class="lead">เวอร์ชันแรกบนเว็บเหมือน Unity แทบทุกจุด แต่ Mond เล่นแล้ว <b>เวียนหัว</b> ทีมจึงปั้นของในครัวใหม่เกือบทั้งชุด ให้เป็นการ์ตูนทรงเหลี่ยม ทั้งน่ารักและเบาเครื่อง</p>
+    <div class="compare-wrap" id="cmp">
+      <div class="views" role="group" aria-label="เลือกมุมที่จะเทียบ">
+        <button type="button" data-v="overview" aria-pressed="true">ภาพรวม</button>
+        <button type="button" data-v="stove" aria-pressed="false">เตา</button>
+        <button type="button" data-v="cold" aria-pressed="false">ครัวเย็น</button>
+        <button type="button" data-v="pass" aria-pressed="false">ช่องส่ง</button>
+        <button type="button" data-v="sink" aria-pressed="false">ซิงก์</button>
+      </div>
+      <div class="compare" id="cmpbox">
+        <img class="before" id="cmpA" src="img/unity-overview.webp" width="1280" height="823" alt="ครัวบนเว็บในหน้าตาแบบ Unity เดิม มุมภาพรวม: พื้นผิวสเตนเลสสะท้อนแสงและเงานุ่ม">
+        <img class="after" id="cmpB" src="img/look-overview.webp" width="1280" height="823" alt="ครัวเดียวกันในหน้าตา toon ทำมือ มุมภาพรวม: ทรงเหลี่ยม สีเรียบ และขอบดำ">
+        <div class="line" aria-hidden="true"></div>
+        <span class="lab l">Unity เดิม</span><span class="lab r">Toon ทำมือ</span>
+      </div>
+      <label class="range"><span>Unity</span><input id="cmpR" type="range" min="0" max="100" value="50" aria-label="เลื่อนเพื่อเทียบหน้าตา Unity เดิม (ซ้าย) กับ toon ทำมือ (ขวา)"><span>Toon</span></label>
+      <p style="font-size:calc(15px * var(--k));color:var(--ink-soft)">เกมบนเว็บตัวเดียวกัน ถ่ายจากมุมเดียวกัน ฝั่งขวาคือหน้าตาหลักตั้งแต่ 5 พ.ย.</p>
+    </div>
+    <ol class="flow">
+      <li class="cool"><i>16 ต.ค.</i><b>หน้าตา Unity</b>พื้นผิวจริง แสงและเงาแบบเดิม</li>
+      <li class="hot"><i>20 ต.ค.</i><b>Mond เวียนหัว</b>ลองลดเหลี่ยมโมเดลอัตโนมัติ ชามกลายเป็นก้อน จึงถอยกลับ</li>
+      <li><i>4 พ.ย.</i><b>เจอต้นแบบ</b>Mond ชี้เกม Little Witch Factory ทีมจึงสร้างของใหม่ด้วยมือ</li>
+      <li class="mint"><i>5 พ.ย.</i><b>เป็นหน้าตาหลัก</b></li>
+    </ol>
+    <div class="box leaf"><h4>ทำไม toon ถึงเบากว่า</h4><p>สิ่งที่หนักจริงคือจำนวน <b>draw call</b> ไม่ใช่จำนวนเหลี่ยม ของเกือบทุกชิ้นใช้วัสดุเดียวกัน จึงวาดรวบเป็นก้อนเดียวได้ บน Quest draw call ลดจาก 204 เหลือ 93 และ Mond บอกว่ารู้สึกลื่นกว่า</p></div>
+    <div class="g two">
+      <figure><a class="shot" href="img/stove-side.webp"><img src="img/stove-side.webp" width="1280" height="823" loading="lazy" alt="กระทะเหล็กสีดำบนเตาแก๊ส ด้ามสีฟ้า มีกรอบสีเขียวเรืองแสงและป้ายหยิบกระทะผัด"></a><figcaption><b>กระทะกับเตา</b> กรอบเขียวบอกว่าหยิบได้</figcaption></figure>
+      <figure><a class="shot" href="img/gallery-pieces.webp"><img src="img/gallery-pieces.webp" width="1280" height="823" loading="lazy" alt="ชิ้นอาหารทำมือบนโต๊ะ พริกแดงและเขียวเป็นแผ่นกลมเหลี่ยม เนื้อสับสีน้ำตาลเข้ม และกระเทียมสีครีมเรียงเป็นวง"></a><figcaption><b>ชิ้นอาหารทำมือ</b> พริกเป็นแผ่นกลมปิด เพราะวงแหวนรูปตัว C ดูเหมือนกุ้ง</figcaption></figure>
+    </div>
+    <h3>เสียงและเอฟเฟกต์</h3>
+    <div class="tw"><table class="wide">
+      <tr><th>เรื่อง</th><th>เกิดอะไรขึ้น</th></tr>
+      <tr><td>เสียงจาก Unity</td><td>ย้ายมาทุกเสียง และดังจากทิศของต้นเสียง</td></tr>
+      <tr><td>เสียงใหม่</td><td>Mond เลือกเสียงจาก ElevenLabs 15 เสียง เช่น เสียงขัดจาน</td></tr>
+      <tr><td>เพลง</td><td>3 เพลง เร่งขึ้นตามช่วงของรอบ</td></tr>
+      <tr><td>เอฟเฟกต์</td><td>ไฟ ไอน้ำ ฟองทอด ของหก ไข่แตก และเกจความสุก</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="card" id="mr" data-chip="ใส่แว่น">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #07</span><h2>ใส่แว่น <em>แล้วแปะเทป</em></h2></div><div class="stamp" aria-hidden="true">เทป</div></div>
+  <div class="body">
+    <p class="lead">ทุกแว่นต้องเห็นครัวอยู่ตรงจุดเดียวกันในห้องจริง ไม่อย่างนั้นจานที่ยื่นให้กันจะลอยอยู่กลางอากาศ Unity ใช้ QR ส่วนบนเว็บ คำตอบคือ <b>เทปสองสีบนพื้น</b></p>
+    <h3>วิธีวางครัว ที่ค่อย ๆ ลงตัว</h3>
+    <ol class="flow">
+      <li><i>20 ต.ค.</i><b>แตะเทปสองจุด</b>เทปแดงและน้ำเงินบนพื้น</li>
+      <li class="hot"><i>26 ต.ค.</i><b>หัวหน้าวางครัว</b>คนอื่นแตะเทปเดิมแล้วเห็นครัวที่เดียวกัน</li>
+      <li><i>26 ต.ค.</i><b>แว่นจำห้อง</b>เปิดใหม่แล้วครัวกลับมาที่เดิมเอง</li>
+      <li class="mint"><i>5 พ.ย.</i><b>ครัวไม่ไหลตาม</b>ตั้งครั้งเดียวแล้วอยู่นิ่งตลอดรอบ</li>
+    </ol>
+    <div class="g three">
+      <figure><a class="shot" href="img/setup-window-marks.webp"><img src="img/setup-window-marks.webp" width="1280" height="823" loading="lazy" alt="หน้าต่างในแว่นหัวข้อ 2/2 ตั้งครัว Happitat Desk บอกให้หาเทปแดงและน้ำเงินบนพื้นที่ห่างกัน 220 ซม. ชี้จอยขวาไปที่แดงแล้วกดไก มีแผนผังครัวเล็ก ๆ และวงแดงน้ำเงิน"></a><figcaption><b>ชี้เทป</b> สองจุดที่ห่างกัน 220 ซม.</figcaption></figure>
+      <figure><a class="shot" href="img/setup-window-tape.webp"><img src="img/setup-window-tape.webp" width="1280" height="823" loading="lazy" alt="หน้าต่างในแว่นหัวข้อครัวคลาดจากเทป แดงคลาด 3 ซม. น้ำเงินคลาด 14 ซม. มีปุ่มตั้งห้องใหม่"></a><figcaption><b>วัดเทียบเทป</b> แว่นบอกว่าครัวคลาดกี่เซนติเมตร</figcaption></figure>
+      <figure><a class="shot" href="img/setup-window-measure.webp"><img src="img/setup-window-measure.webp" width="1280" height="823" loading="lazy" alt="หน้าต่างในแว่นหัวข้อวัดเทียบเทป 1/2 พร้อมวงแดงน้ำเงินด้านล่าง ด้านหลังเห็นโต๊ะและเก้าอี้ร้านอาหาร"></a><figcaption><b>ขั้นวัด</b> ชี้เทปทีละจุด</figcaption></figure>
+    </div>
+    <div class="g two">
+      <div class="box leaf"><h4>แก้ครัวสั่น</h4><p>บันทึกจากแว่นบอกว่าใน 15 นาที ครัวขยับตามแว่นไป 106 ครั้ง บางครั้งไกลหลายเมตร หลังให้ครัวอยู่นิ่ง ตลอด 11 นาทีคลาดไม่เกิน 6 ซม.</p></div>
+      <div class="box"><h4>แว่นจดบันทึกเอง</h4><p>ทุกวินาที แว่นจดว่าลื่นแค่ไหนและมือทำอะไร แล้วดึงออกมาอ่านทางสายทีหลัง</p></div>
+    </div>
+
+    <h3>ขาของผู้เล่นคนอื่น <span class="untested">ยังไม่ได้ลองบนแว่นจริง</span></h3>
+    <div class="g two">
+      <figure><a class="shot" href="img/legs-walk-mid.webp"><img src="img/legs-walk-mid.webp" width="1280" height="823" loading="lazy" alt="ตัวละครผู้เล่นแบบ low poly ใส่เสื้อเชฟสีครีม กางเกงสีเข้ม กำลังก้าวเดิน มีป้ายครัวร้อนเหนือหัว"></a><figcaption><b>กลางก้าว</b> ตัวละครทดสอบบน PC</figcaption></figure>
+      <figure><a class="shot" href="img/legs-stand.webp"><img src="img/legs-stand.webp" width="1280" height="823" loading="lazy" alt="ตัวละครเดียวกันยืนตรง หันหลัง เท้าวางบนพื้น"></a><figcaption><b>ยืน</b> เท้ายืนบนพื้นครัวที่แว่นเราเห็น</figcaption></figure>
+    </div>
+
+    <h3>วันแก้เฟรมเรต 6 พ.ย.</h3>
+    <p>Mond บอกว่า “เฟรมเรทน้อยมาก” แว่นต้องวาดให้ทันภาพละ 13.9 มิลลิวินาที (72 ภาพต่อวินาที) ภาพไหนไม่ทันต้องรอรอบถัดไป ทีมอ่านบันทึกจากแว่นแล้วพบว่าไม่ใช่ Wi-Fi ตัวการจริงมี 3 อย่าง</p>
+    <div class="g three">
+      <div class="box chilli"><span class="tag red">ตัวการ 1</span><p>อาหารในกระทะสร้างวัสดุใหม่ทุกครั้งที่สุกขึ้น การ์ดจอต้องเตรียมใหม่ 25 ครั้งต่อรอบ</p></div>
+      <div class="box chilli"><span class="tag red">ตัวการ 2</span><p>กระทะ 4 ใบไม่ยอมหยุดคิดฟิสิกส์ แม้วางนิ่งแล้ว</p></div>
+      <div class="box chilli"><span class="tag red">ตัวการ 3</span><p>พริกกับกระเทียมไม่ได้วาดรวบกับอาหารอื่น จึงวาดเพิ่ม 17 ครั้ง</p></div>
+    </div>
+    <div class="tw"><table class="wide">
+      <tr><th>วัดในแว่น</th><th class="n">ก่อน</th><th class="n">หลัง</th><th>เทียบกับ 72</th></tr>
+      <tr><td>fps ทั่วไป</td><td class="n">49</td><td class="n">64</td><td><div class="meter" aria-hidden="true"><span class="b4" style="--v:49"></span><span class="af" style="--v:64"></span></div></td></tr>
+      <tr><td>fps ช่วงแย่สุด</td><td class="n">34</td><td class="n">46</td><td><div class="meter" aria-hidden="true"><span class="b4" style="--v:34"></span><span class="af" style="--v:46"></span></div></td></tr>
+      <tr><td>อาหารเต็มกระทะ</td><td class="n">58</td><td class="n">64</td><td><div class="meter" aria-hidden="true"><span class="b4" style="--v:58"></span><span class="af" style="--v:64"></span></div></td></tr>
+    </table></div>
+    <div class="legend"><span style="--c:var(--steel)">ก่อนแก้</span><span style="--c:var(--sign)">หลังแก้</span></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="card" id="venue" data-chip="Fortal OS">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #08</span><h2>สถานที่จริง <em>และ Fortal OS</em></h2></div><div class="stamp" aria-hidden="true">Fortal</div></div>
+  <div class="body">
+    <p class="lead">เกมนี้ไม่ได้อยู่ในร้านแอป แต่อยู่ในรายการเกมของ <b>Fortal OS</b> แว่นของสถานที่กดเปิดแล้วเล่นได้ทันที ก่อนจะถึงตรงนั้นต้องผ่าน 3 ด่าน</p>
+    <ol class="flow">
+      <li class="cool"><i>1</i><b>รายการเกม</b>ตั้งค่าเกมให้ถูกและเผยแพร่แล้ว</li>
+      <li><i>2</i><b>สถานที่อนุมัติ</b>เกมต้องได้รับอนุมัติที่สถานที่นั้น</li>
+      <li class="hot"><i>3</i><b>เปิดจาก Fortal OS</b>Fortal OS แนบตั๋วและชื่อผู้เล่นมาให้</li>
+    </ol>
+    <div class="box chilli"><h4>30 ต.ค. เกมเปิดไม่ได้</h4><p>ต้นเหตุคือยังไม่ได้อนุมัติที่ Happitat และแอปบนแว่นเปิดลิงก์ที่ไม่มีตั๋ว บทเรียนคือ ตรวจให้ครบทั้งสามด่านก่อนสรุป</p></div>
+    <div class="g two">
+      <figure><a class="shot" href="img/setup-window-unlock.webp"><img src="img/setup-window-unlock.webp" width="1280" height="823" loading="lazy" alt="ห้องอาหารเสมือนมีโต๊ะไม้ เก้าอี้ ร่มสีแดง และรถมอเตอร์ไซค์สีเขียวมิ้นต์ ตรงกลางเป็นหน้าต่างปลดล็อกผังครัว บอกว่าครัวล็อกตามผัง Happitat Desk"></a><figcaption><b>ครัวล็อกตามผังของ Happitat</b> โต๊ะ ร่ม และสกูตเตอร์เป็นของตกแต่งในห้องอาหารเสมือน</figcaption></figure>
+      <div class="stack">
+        <div class="box"><h4>Happitat Game Zone</h4><p>ผังขนาด 7 × 17 เมตรที่ Mond จัดเองใน LowPoly Studio ไม่มีผนัง เพื่อให้คนเดินห้างมองเข้ามาเห็น</p></div>
+        <div class="box"><h4>ปลอดภัยสำหรับเด็ก</h4><p>หยุดรอบได้เฉพาะพนักงาน และของที่ถูกทิ้งไกลจะกลับที่เดิมเองใน 20 วินาที</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="card" id="screens" data-chip="หน้าจอ">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #09</span><h2>หน้าจอ <em>บน PC และมือถือ</em></h2></div><div class="stamp" aria-hidden="true">Admin</div></div>
+  <div class="body">
+    <p class="lead">เกมเดียวกันเปิดบน PC ได้ ทั้งเล่นและคุม ส่วนพนักงานมี <b>ห้องควบคุม</b> ทั้งบน PC และมือถือ</p>
+    <div class="g two">
+      <figure><a class="shot" href="img/front-front-in-game.webp"><img src="img/front-front-in-game.webp" width="1280" height="823" loading="lazy" alt="ภาพเล่นบน PC ครัวยามเย็น มีป้ายลอยว่า 03 Hot Chef Stand in it to choose และลูกศรชี้ลงที่วงหน้าเตา ด้านบนเป็นกระดานเลือกตำแหน่งภาษาอังกฤษ มุมล่างขวาเป็นคำอธิบายปุ่ม"></a><figcaption><b>เล่นบน PC</b> ลูกศรชี้วงของเชฟครัวร้อน</figcaption></figure>
+      <div class="stack">
+        <h4>ปุ่มบน PC</h4>
+        <ul>
+          <li><b>W A S D</b> เดิน และเมาส์หันมอง</li>
+          <li><b>E</b> หยิบหรือวาง · <b>F</b> ใช้ของ</li>
+          <li><b>R</b> เท · <b>Space</b> ผัด · <b>Tab</b> สลับมือ</li>
+        </ul>
+      </div>
+    </div>
+    <h3>ห้องควบคุม</h3>
+    <figure><a class="shot" href="img/admin-admin-round.webp"><img src="img/admin-admin-round.webp" width="1280" height="823" loading="lazy" alt="หน้าห้องควบคุม ซ้ายเป็นครัวมองจากด้านบน มีผู้เล่นหนึ่งคนอยู่กลางครัวและลูกค้ายืนที่หน้าร้าน ขวาเป็นแผงสถานะ ห้อง การเชื่อมต่อ รอบออเดอร์ฝึก เวลาที่เหลือ 6:00 คะแนน ออเดอร์ข้าวกะเพราหมูไข่ดาวเผ็ดน้อย และผู้เล่น Cook P พร้อม fps ping และกราฟ"></a><figcaption><b>ห้องควบคุมบน PC</b> ครัวมองจากด้านบน กับสถานะของรอบ <span class="nw">ออเดอร์</span> และผู้เล่น (ข้อมูลทดสอบ)</figcaption></figure>
+    <ul>
+      <li>ดูครัวสด จากด้านบน ตามผู้เล่น หรือผ่านสายตาผู้เล่น</li>
+      <li>ดูว่าแว่นแต่ละเครื่องลื่นแค่ไหน แบบสด</li>
+      <li>เลือกโหมด ตั้งเวลารอบ หยุดรอบ และสั่งแว่นตั้งห้องใหม่</li>
+    </ul>
+    <div class="phones">
+      <figure><a class="shot" href="img/phone-phone-overview.webp"><img src="img/phone-phone-overview.webp" width="390" height="844" loading="lazy" alt="ห้องควบคุมบนมือถือ แท็บภาพรวม แสดงห้อง การเชื่อมต่อ ล็อบบี้ รอบ เวลาที่เหลือ 6:00 ออเดอร์ ผู้เล่น และเช็กแว่น แถบล่างมีสามแท็บ"></a><figcaption><b>มือถือ: ภาพรวม</b></figcaption></figure>
+      <figure><a class="shot" href="img/phone-phone-controls.webp"><img src="img/phone-phone-controls.webp" width="390" height="844" loading="lazy" alt="ห้องควบคุมบนมือถือ แท็บควบคุม มีปุ่มเลือกโหมด ตัวปรับค่าด้วยปุ่มบวกลบ และสวิตช์เสียงพูด"></a><figcaption><b>ควบคุม</b></figcaption></figure>
+      <figure><a class="shot" href="img/phone-phone-kitchen.webp"><img src="img/phone-phone-kitchen.webp" width="390" height="844" loading="lazy" alt="ห้องควบคุมบนมือถือ แท็บครัว แสดงครัว 3 มิติจากด้านบนเต็มจอ"></a><figcaption><b>ครัว</b></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="card" id="booth" data-chip="จอบูธ">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #10</span><h2>ผู้ชมเห็น <em>รายการทำอาหารสด</em></h2></div><div class="stamp" aria-hidden="true">LIVE</div></div>
+  <div class="body">
+    <p class="lead">คนที่ยืนดูรอบบูธไม่ได้ใส่แว่น จอทีวีจึงเล่าเกมแบบ <b>รายการทำอาหารถ่ายทอดสด</b> มีผู้กำกับอัตโนมัติคอยตัดภาพไปหาคนที่กำลังยุ่งที่สุด</p>
+    <figure><a class="shot" href="img/booth-on-cook.webp"><img src="img/booth-on-cook.webp" width="1280" height="823" loading="lazy" alt="จอบูธแบบถ่ายทอดสด มุมซ้ายบนมีป้าย LIVE สีแดงและชื่อ Order Up! ครัว tv-34896 ภาพเป็นมุมข้ามไหล่เชฟชื่อ Somchai ที่ยืนหน้าเตา มุมซ้ายล่างมีป้ายชื่อ Somchai ยังไม่เลือกตำแหน่ง มุมขวาบนบอกเชฟในครัว 1 คน"></a><figcaption><b>มุมข้ามไหล่</b> ป้าย LIVE ชื่อรายการ Order Up! และชื่อเชฟในภาพ (ข้อมูลทดสอบ)</figcaption></figure>
+    <div class="g two">
+      <figure><a class="shot" href="img/booth-flash-sent-back.webp"><img src="img/booth-flash-sent-back.webp" width="1280" height="823" loading="lazy" alt="จอบูธตัดไปที่ช่องส่งอาหาร มีกริ่งบนเคาน์เตอร์ ป้ายสีแดงใหญ่ว่า จานนี้ไม่ผ่าน ไข่ดาวหายไปไหนคะ"></a><figcaption><b>ข่าวด่วน</b> “จานนี้ไม่ผ่าน ไข่ดาวหายไปไหนคะ”</figcaption></figure>
+      <figure><a class="shot" href="img/booth-on-real.webp"><img src="img/booth-on-real.webp" width="1280" height="823" loading="lazy" alt="จอบูธตอนยังไม่มีเชฟในครัว พื้นหลังสีน้ำตาลมืด ข้อความสีเหลืองว่า รอเชฟเข้าครัว เดี๋ยวเริ่มเลย"></a><figcaption><b>ก่อนเริ่ม</b> “รอเชฟเข้าครัว”</figcaption></figure>
+    </div>
+    <div class="g two">
+      <div class="box"><h4>ผู้กำกับอัตโนมัติ</h4><p>ดูว่าใครถือของอยู่ และดูเหตุการณ์ เช่น ไฟไหม้ หรือกดกริ่ง แล้วตัดไปมุมที่เหมาะ ใช้ได้โดยไม่ต้องมีคนคุม</p></div>
+      <div class="box yolk"><h4>กล้องจริงในห้อง <span class="untested">ยังไม่ได้ลองหน้างาน</span></h4><p>เกมวาดครัวจากมุมเดียวกับกล้องจริง แล้วซ้อนบนภาพกล้อง ครัวเสมือนจึงไปอยู่ในห้องจริงบนจอทีวี ตั้งกล้องด้วยการให้คนใส่แว่นแตะจุดบนพื้น</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="card" id="new" data-chip="ระบบใหม่">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #11</span><h2>3 ระบบ <em>ที่ Unity ไม่มี</em></h2></div><div class="stamp" aria-hidden="true">ใหม่</div></div>
+  <div class="body">
+    <h3>1. แว่นจดบันทึกตัวเอง</h3>
+    <p>ทุกวินาที แว่นจดว่าภาพลื่นแค่ไหน ภาพไหนมาช้า และมือทำอะไร เก็บได้ราว 45 นาทีโดยไม่ต้องต่อสาย ระบบนี้คือสิ่งที่หาตัวการของวันแก้เฟรมเรตเจอ และหน้าห้องควบคุมก็แสดงค่าเหล่านี้แบบสด</p>
+    <h3>2. ห้องอาหาร มีลูกค้าและพนักงานเสิร์ฟ</h3>
+    <div class="g two">
+      <figure><a class="shot" href="img/wok-wok-pour-level.webp"><img src="img/wok-wok-pour-level.webp" width="1280" height="823" loading="lazy" alt="มองจากหลังช่องส่งออกไปที่ห้องอาหาร ลูกค้าแบบ low poly นั่งที่โต๊ะไม้ มีพนักงานเสิร์ฟยืนข้างเคาน์เตอร์ และกริ่งบนเคาน์เตอร์"></a><figcaption><b>ห้องอาหารหน้าช่องส่ง</b></figcaption></figure>
+      <p>ใบสั่งแต่ละใบมีลูกค้าของมัน เดินเข้ามานั่งที่โต๊ะ แล้วพนักงานเสิร์ฟถือจานที่ผ่านแล้วไปให้ ลูกค้าทั้งร้านวาดรวมเป็นโมเดลเดียว จึงไม่หนักเครื่อง</p>
+    </div>
+    <h3>3. เช็กแว่นจากหน้าคุม</h3>
+    <div class="g two">
+      <figure><a class="shot" href="img/setup-admin-checks.webp"><img src="img/setup-admin-checks.webp" width="1280" height="823" loading="lazy" alt="หน้าห้องควบคุม ขวาเป็นรายการแว่น 8 เครื่อง แต่ละเครื่องมีสถานะ เช่น ต้องตั้งใหม่ แดงคลาด 3 ซม. น้ำเงินคลาด 14 ซม. ควรเช็ก ไม่พบปัญหา พร้อมปุ่มวัดเทียบเทปและตั้งห้องใหม่ ซ้ายเป็นครัวจากด้านบนมีวงสีของแต่ละตำแหน่ง"></a><figcaption><b>รายการเช็กแว่น</b> (ข้อมูลทดสอบ)</figcaption></figure>
+      <p>หน้าคุมเรียงแว่นที่เสี่ยงที่สุดขึ้นก่อน เช่น ครัวคลาดจากเทปกี่เซนติเมตร แล้วพนักงานกด “วัดเทียบเทป” หรือ “ตั้งห้องใหม่” ให้เครื่องนั้นได้เลย</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="card" id="bugs" data-chip="บั๊ก">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #12</span><h2>บั๊ก <em>ที่สอนทีม</em></h2></div><div class="stamp" aria-hidden="true">บั๊ก</div></div>
+  <div class="body">
+    <p class="lead"><b>บั๊ก</b> คือข้อผิดพลาดของโปรแกรม เรื่องเหล่านี้เกิดขึ้นจริงระหว่างทำเกม</p>
+    <div class="g two">
+      <div class="box chilli"><span class="tag red">โทษกระทะ แต่จริง ๆ คือโน้ตบุ๊ก</span><p>ทีมสรุปว่าฟิสิกส์กระทะหนักเกิน วันรุ่งขึ้นวัดซ้ำได้ 17 มิลลิวินาที ไม่ใช่ 120 ต้นเหตุคือโน้ตบุ๊กที่ทำงานหนักอยู่ <b>บทเรียน:</b> วัดซ้ำก่อนโทษโค้ด</p></div>
+      <div class="box chilli"><span class="tag red">ที่เดาไว้คือ Wi-Fi</span><p>fps ตกเพราะการ์ดจอต้องเตรียมวัสดุใหม่ 25 ครั้งต่อรอบ ไม่ใช่เน็ต <b>บทเรียน:</b> อ่านบันทึกจากแว่นก่อนเดา</p></div>
+      <div class="box"><span class="tag">ของเป็นสีเทาเฉพาะบน PC</span><p>เทสทุกตัวตั้งคุณภาพต่ำ จึงไม่เจอ Mond เห็นเองตอนเล่น <b>บทเรียน:</b> ถ่ายภาพแบบคุณภาพสูงอย่างน้อยหนึ่งรอบ</p></div>
+      <div class="box"><span class="tag">ปุ่มที่กดไม่ได้</span><p>เทสใช้แผงปลอมจึงผ่าน แต่บนแผงจริง ชิ้นที่ซ่อนอยู่แย่งลำแสงจากจอยไปหมด <b>บทเรียน:</b> เทสกับหน้าจริง</p></div>
+      <div class="box"><span class="tag">เสียงหายแต่เทสผ่าน</span><p>ไฟล์เสียงใหม่ไม่ได้ขึ้นเว็บไปด้วย แต่เว็บตอบว่าสำเร็จ เทสจึงผ่าน Mond ฟังแล้วถามว่า “ไหนเสียงใหม่”</p></div>
+      <div class="box"><span class="tag">จานบิน 9 เมตรต่อวินาที</span><p>ตำแหน่งมือกระโดดครั้งเดียว เกมนับเป็นการเหวี่ยง จานจึงพุ่งออกไป <b>แก้:</b> จำกัดการกระโดดของมือ</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="card" id="now" data-chip="ตอนนี้">
+  <div class="head"><div><span class="num"><span class="nw">ออเดอร์</span> #13</span><h2>ตอนนี้ <em>และต่อจากนี้</em></h2></div><div class="stamp" aria-hidden="true">ต่อไป</div></div>
+  <div class="body">
+    <div class="g two">
+      <div class="box leaf"><h4>อยู่บนเว็บแล้ว</h4><ul>
+        <li>เล่นได้บนแว่น Quest และ PC</li>
+        <li>เปิดจาก Fortal OS ได้ และมีแบบไม่ล็อกไว้ให้ลอง</li>
+        <li>ห้องควบคุมบน PC และมือถือ</li>
+        <li>จอบูธแบบถ่ายทอดสด</li>
+      </ul></div>
+      <div class="box yolk"><h4>ยังเหลืออยู่</h4><ul>
+        <li>เซฟครัวไว้ถาวร ให้ปล่อยเวอร์ชันใหม่แล้วรอบไม่หาย</li>
+        <li>ลองขาผู้เล่นและกล้องจริงบนจอบูธ ในแว่นจริง</li>
+        <li>ให้ลื่นเต็ม 72 แม้ช่วงที่หนักที่สุด</li>
+        <li>ถ้วยตวงและข้าวสุกแบบทำมือ</li>
+      </ul></div>
+    </div>
+    <p class="lead">23 วันนี้ได้เกมที่เปิดได้จากลิงก์เดียว แต่การตัดสินว่าจานไหนอร่อย ยังเป็นหน้าที่ของ <b>คนที่ใส่แว่นแล้วลงมือทำจริง</b></p>
+  </div>
+</section>
+
+<p class="foot">ตัวเลขมาจาก git ของเกมทั้งฝั่ง Unity และเว็บ กับการรันเทสเมื่อ 7 พ.ย. 2026 ภาพทั้งหมดจับจากเบราว์เซอร์บน PC</p>
+</main>
+
+<dialog class="lb" id="lb" aria-label="ภาพขยาย">
+  <img id="lbImg" src="" alt="">
+  <div class="lb-foot"><span id="lbCap"></span><button type="button" id="lbClose">ปิด</button></div>
+</dialog>
+
+<script>
+(function () {
+  // chapter strip
+  var secs = [].slice.call(document.querySelectorAll('[data-chip]'));
+  var chips = document.getElementById('chips');
+  var links = secs.map(function (s) {
+    var a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.dataset.chip; chips.appendChild(a); return a;
+  });
+  var cur = -1;
+  function mark(i) {
+    if (i === cur) return; cur = i;
+    links.forEach(function (a, j) { a.classList.toggle('on', j === i); if (j === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    var a = links[i]; chips.scrollLeft = a.offsetLeft - chips.clientWidth / 2 + a.offsetWidth / 2;
+  }
+  mark(0);
+  function update() { var y = 140, best = 0; secs.forEach(function (s, i) { if (s.getBoundingClientRect().top <= y) best = i; }); mark(best); }
+  addEventListener('scroll', update, { passive: true });
+  function go(d) { var i = Math.max(0, Math.min(secs.length - 1, cur + d)); secs[i].scrollIntoView(); mark(i); }
+  document.getElementById('prev').onclick = function () { go(-1); };
+  document.getElementById('next').onclick = function () { go(1); };
+  addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (document.getElementById('lb').open) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+  });
+
+  // text size
+  var k = 1; try { k = parseFloat(localStorage.getItem('oup-story-k')) || 1; } catch (e) {}
+  function size(v) { k = Math.round(Math.max(.8, Math.min(1.5, v)) * 10) / 10; document.documentElement.style.setProperty('--k', k); try { localStorage.setItem('oup-story-k', k); } catch (e) {} }
+  size(k);
+  document.getElementById('small').onclick = function () { size(k - .1); };
+  document.getElementById('big').onclick = function () { size(k + .1); };
+
+  // before / after
+  var box = document.getElementById('cmpbox'), r = document.getElementById('cmpR');
+  var A = document.getElementById('cmpA'), B = document.getElementById('cmpB');
+  var names = { overview: 'ภาพรวม', stove: 'เตา', cold: 'ครัวเย็น', pass: 'ช่องส่ง', sink: 'ซิงก์' };
+  function setPos(v) { box.style.setProperty('--pos', v + '%'); r.style.setProperty('--fill', v + '%'); }
+  r.addEventListener('input', function () { setPos(r.value); });
+  setPos(r.value);
+  [].forEach.call(document.querySelectorAll('#cmp .views button'), function (b, i, all) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.v;
+      [].forEach.call(all, function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      A.src = 'img/unity-' + v + '.webp'; A.alt = 'ครัวบนเว็บในหน้าตาแบบ Unity เดิม มุม' + names[v];
+      B.src = 'img/look-' + v + '.webp'; B.alt = 'ครัวเดียวกันในหน้าตา toon ทำมือ มุม' + names[v];
+    });
+  });
+  // preload the other views once the page has settled
+  addEventListener('load', function () { ['stove', 'cold', 'pass', 'sink'].forEach(function (v) { new Image().src = 'img/unity-' + v + '.webp'; new Image().src = 'img/look-' + v + '.webp'; }); });
+
+  // lightbox
+  var lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg'), lbCap = document.getElementById('lbCap'), opener = null;
+  if (lb.showModal) {
+    [].forEach.call(document.querySelectorAll('a.shot'), function (a) {
+      a.addEventListener('click', function (e) {
+        e.preventDefault(); opener = a;
+        var im = a.querySelector('img'), fc = a.parentNode.querySelector('figcaption');
+        lbImg.src = a.getAttribute('href'); lbImg.alt = im ? im.alt : '';
+        lbCap.textContent = fc ? fc.textContent : (im ? im.alt : '');
+        lb.showModal();
+      });
+    });
+    document.getElementById('lbClose').onclick = function () { lb.close(); };
+    lb.addEventListener('click', function (e) { if (e.target === lb) lb.close(); });
+    lb.addEventListener('close', function () { if (opener) opener.focus(); });
+  }
+})();
+</script>
+</body>
+</html>
